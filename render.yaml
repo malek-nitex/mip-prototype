@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: mip-ui
+    runtime: static
+    # No build step — plain HTML/CSS/JS ES modules
+    buildCommand: ""
+    staticPublishPath: .
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: no-cache
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

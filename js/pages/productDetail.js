@@ -1,0 +1,549 @@
+/* =============================================================
+   pages/productDetail.js — premium product intelligence page
+   ============================================================= */
+import DB from '../data/db.js';
+import store from '../core/store.js';
+import { esc, round, fmtNum, fmtDate, fmtDateShort, sortBy, daysBetween, rng, randInt } from '../core/util.js';
+import { multiLine, sparkline, availabilityStrip, contributionBar, barList } from '../components/charts.js';
+import {
+  pageHead, panel, sectionHead, delta, scorePair, signalGroup, trustStrip, demoTag,
+  arrowLink, meter, lifecyclePill, scoreHistoryChart, emptyState, help, note, readMe,
+} from '../components/ui.js';
+import { trendColor } from './shared.js';
+
+const SIZE_LABEL = { existing: 'In stock', new: 'New', replenished: 'Restocked', 'sold-out': 'Sold out', removed: 'Removed' };
+const COLOR_STATE_CLS = { new: 'colorchip--new', removed: 'colorchip--removed', renewed: 'colorchip--renewed', existing: '' };
+
+function gallery(p) {
+  return `<div class="gallery">
+    <div class="gallery__main">
+      <img id="galleryMain" src="${p.images[0]}" alt="${esc(p.name)}">
+      <div class="gallery__badge">
+        ${p.core ? '<span class="chip chip--bs">Core</span>' : ''}
+        <span class="chip">${esc(p.season)}</span>
+        <span class="tag tag--demo">Demo imagery</span>
+      </div>
+    </div>
+    <div class="gallery__thumbs">
+      ${p.images.map((src, i) => `<button class="gthumb ${i === 0 ? 'is-on' : ''}" data-gthumb="${i}" data-src="${src}"><img src="${src}" alt="View ${i + 1}"></button>`).join('')}
+    </div>
+  </div>`;
+}
+
+function forecastStatus(p) {
+  const trends = p.trendIds.map((id) => DB.trend(id)).filter(Boolean);
+  if (!trends.length) return '';
+  const lead = sortBy(trends, (t) => t.score)[0];
+  return `<div class="card mt-sm" style="padding:14px 16px">
+    <div class="between">
+      <div>
+        <div class="eyebrow">Forecast status</div>
+        <div class="small mt-xs">Leading attribute trend: <a href="#/trends/${lead.id}"><b>${esc(lead.name)}</b></a></div>
+      </div>
+      ${lifecyclePill(lead.lifecycle)}
+    </div>
+    <div class="row gap-sm mt-sm" style="flex-wrap:wrap">
+      <span class="chip">Trend score ${lead.score}</span>
+      <span class="chip">${lead.forecast}</span>
+      <span class="chip">Confidence ${lead.confidence}%</span>
+      <span class="chip">${esc(lead.peakLabel)}</span>
+    </div>
+    ${trends.length > 1 ? `<div class="row row--wrap gap-xs mt-sm">
+      <span class="xsmall muted-2" style="margin-right:2px">Linked attribute trends</span>
+      ${trends.map((t) => `<a class="chip chip--btn" href="#/trends/${t.id}" data-tip="${esc(`${t.name}|${t.type} · ${t.lifecycle}|Score ${t.score} · ${t.growth > 0 ? '+' : ''}${t.growth}%`)}">
+        ${esc(t.name)} <span class="${t.growth >= 0 ? 'up' : 'down'}">${t.growth > 0 ? '+' : ''}${t.growth}%</span></a>`).join('')}
+    </div>` : ''}
+  </div>`;
+}
+
+function sizeSection(p) {
+  const states = ['new', 'replenished', 'existing', 'sold-out', 'removed'];
+  const counts = Object.fromEntries(states.map((s) => [s, p.sizes.filter((x) => x.state === s).length]));
+  return panel({
+    title: 'Sizes',
+    sub: 'We cannot see sales, but we can see what runs out. Which sizes disappear — and come back — is the closest read on real demand.',
+    helpKey: 'stockoutPressure',
+    actions: `<span class="chip">${p.sizes.length} sizes watched</span>`,
+    body: `
+      <div class="sizerow">
+        ${p.sizes.map((s) => `<div class="sizebox" data-state="${s.state}" data-tip="${esc(`Size ${s.label}|${SIZE_LABEL[s.state]}${s.core ? '|A core size' : ''}`)}">
+          <b>${esc(s.label)}</b><em>${SIZE_LABEL[s.state]}</em></div>`).join('')}
+      </div>
+      ${readMe([
+        `<b>${p.sizes.filter((s) => s.state !== 'sold-out' && s.state !== 'removed').length} of ${p.sizes.length}</b> sizes are available right now.`,
+      ])}
+      <div class="mt-md">
+        <div class="stat__label">Availability over time</div>
+        <div class="mt-xs">${availabilityStrip(p.history)}</div>
+        <div class="between mt-xs xsmall muted-2"><span>${fmtDateShort(p.history[0].date)}</span><span>Taller bar = more sizes in stock</span><span>${fmtDateShort(p.history[p.history.length - 1].date)}</span></div>
+      </div>
+      <div class="grid g4 gap-sm mt-md">
+        ${states.filter((s) => counts[s]).map((s) => `<div class="card" style="padding:11px 13px">
+          <div class="stat__label">${SIZE_LABEL[s]}</div><div class="strong" style="font-size:18px">${counts[s]}</div></div>`).join('')}
+      </div>
+      <div class="mt-sm">${note(`Sizes selling out feeds <b>Stockout Pressure</b> (${p.values.stockoutPressure}/100) in the Recommended Score. Sizes coming back feeds <b>Replenishment</b> (${p.values.replenishment}/100) in the Bestseller Score.`)}</div>`,
+  });
+}
+
+function colorSection(p) {
+  const newC = p.colors.filter((c) => c.state === 'new');
+  const removed = p.colors.filter((c) => c.state === 'removed');
+  const renewed = p.colors.filter((c) => c.state === 'renewed');
+  return panel({
+    title: 'Colours',
+    sub: 'Brands add colours to styles that work and drop colours that do not. Colour movement is an early, honest signal.',
+    helpKey: 'colorRenewal',
+    body: `
+      <div class="row row--wrap gap-xs">
+        ${p.colors.map((c) => {
+          const t = DB.trendByName(c.name);
+          return `<span class="colorchip ${COLOR_STATE_CLS[c.state]}" data-tip="${esc(`${c.name}|${c.code}${t ? `|Trend score ${t.score} · ${t.lifecycle}` : ''}`)}">
+            <span class="swatchdot" style="background:${c.hex}"></span>
+            <span class="nm">${esc(c.name)}</span>
+            ${c.state === 'new' ? '<span class="tag tag--new">New</span>' : ''}
+            ${c.state === 'removed' ? '<span class="tag tag--removed">Dropped</span>' : ''}
+            ${c.state === 'renewed' ? '<span class="tag">Back again</span>' : ''}
+          </span>`;
+        }).join('')}
+      </div>
+      <div class="grid g3 gap-sm mt-md">
+        <div class="card" style="padding:12px 14px"><div class="stat__label">Colours added</div><div class="strong" style="font-size:18px">${newC.length ? `+${newC.length}` : '0'}</div><div class="xsmall muted-2">a good sign</div></div>
+        <div class="card" style="padding:12px 14px"><div class="stat__label">Colours dropped</div><div class="strong" style="font-size:18px">${removed.length ? `−${removed.length}` : '0'}</div><div class="xsmall muted-2">${removed.length ? 'worth watching' : 'none'}</div></div>
+        <div class="card" style="padding:12px 14px"><div class="stat__label">Brought back</div><div class="strong" style="font-size:18px">${renewed.length}</div><div class="xsmall muted-2">re-issued colours</div></div>
+      </div>
+      <div class="mt-md">
+        <div class="stat__label">Number of colours over time</div>
+        <div class="mt-xs">${sparkline(p.history.map((h) => h.colors), { h: 40, color: 'var(--bs)' })}</div>
+      </div>
+      <div class="mt-sm">${note(`Colour Renewal scores <b>${p.values.colorRenewal}/100</b> here — and it is the one signal that counts toward <span class="bsc">both</span> scores.`)}</div>`,
+  });
+}
+
+function historySection(p) {
+  const rows = p.history.slice().reverse();
+  return panel({
+    title: 'How the scores changed',
+    sub: `We have ${p.history.length} saved snapshots covering ${daysBetween(p.seenFrom, p.seenTo)} days. Each one recalculates both scores from scratch.`,
+    actions: `<button class="btn btn--sm" data-validate="${p.id}" data-kind="bs">See the evidence</button>`,
+    body: `
+      ${scoreHistoryChart(p, { h: 240 })}
+      <div class="between mt-xs">
+        <div class="chartlegend">
+          <span style="color:var(--bs)"><i style="background:var(--bs)"></i><span class="muted">Bestseller — what is selling</span></span>
+          <span style="color:var(--rec)"><i style="background:var(--rec)"></i><span class="muted">Recommended — what to back</span></span>
+        </div>
+        <span class="xsmall muted-2">Latest: ${fmtDate(p.scoreDate)}</span>
+      </div>
+      <div class="mt-md">
+        ${rows.map((s) => `<div class="snap">
+          <div class="snap__date">${fmtDate(s.date)}<small>${s.rows} observation${s.rows > 1 ? 's' : ''}</small></div>
+          <div class="row gap-xs">
+            <span class="chip chip--bs">Best ${round(s.bs, 0)}</span>
+            <span class="chip chip--rec">Rec ${round(s.rec, 0)}</span>
+          </div>
+          <div class="snap__metrics">
+            <div class="snapmetric"><span>Restocking</span><b>${s.replenishment}</b></div>
+            <div class="snapmetric"><span>Selling out</span><b>${s.stockoutPressure}</b></div>
+            <div class="snapmetric"><span>New colours</span><b>${s.colorRenewal}</b></div>
+            <div class="snapmetric"><span>Price fit</span><b>${s.priceBandFit}</b></div>
+            <div class="snapmetric"><span>Colours</span><b>${s.colors}</b></div>
+            <div class="snapmetric"><span>Sizes in</span><b>${s.sizesIn}/${s.sizesTotal}</b></div>
+            <div class="snapmetric"><span>Available</span><b>${s.availability}%</b></div>
+            <div class="snapmetric"><span>Price</span><b>${p.currency}${fmtNum(s.price, 2)}</b></div>
+            <div class="snapmetric"><span>Discount</span><b>${s.discount}%</b></div>
+          </div>
+        </div>`).join('')}
+      </div>`,
+  });
+}
+
+function timelineSection(p) {
+  return panel({
+    title: 'What actually happened',
+    sub: 'Every change we recorded, newest first. This is the story behind the scores.',
+    body: `<div class="timeline">
+      ${p.timeline.map((t) => `<div class="tl-item" data-kind="${t.kind}">
+        <div class="tl-date">${fmtDate(t.date)}</div>
+        <div class="tl-body">
+          ${t.events.map((e) => `<div class="tl-ev ${e.tone}"><i>${esc(e.icon)}</i><span>${esc(e.text)}</span></div>`).join('')}
+        </div>
+        <div class="tl-scores">
+          <span class="chip chip--bs">Best ${round(t.bs, 0)}</span>
+          <span class="chip chip--rec">Rec ${round(t.rec, 0)}</span>
+        </div>
+      </div>`).join('')}
+    </div>`,
+  });
+}
+
+function chainSection(p) {
+  const trends = p.trendIds.map((id) => DB.trend(id)).filter(Boolean);
+  const lead = sortBy(trends, (t) => t.score)[0];
+  if (!lead) return '';
+  const peers = DB.productsForTrend(lead.id, 4).filter((x) => x.id !== p.id).slice(0, 3);
+  return `<section class="sec">
+    ${sectionHead('Market → product', 'Every score traces back to a market trend and a fashion attribute. This is the relationship the platform is built on.')}
+    <div class="chain">
+      <div class="chain__node">
+        <div class="chain__kind">Market trend</div>
+        <div class="chain__title"><a href="#/trends/${lead.id}">${esc(lead.name)}</a></div>
+        <div class="chain__meta">${delta(lead.growth)} · ${esc(lead.lifecycle)}</div>
+      </div>
+      <div class="chain__arrow">→</div>
+      <div class="chain__node">
+        <div class="chain__kind">Fashion attribute</div>
+        <div class="chain__title">${esc(lead.attrValue || lead.name)}</div>
+        <div class="chain__meta">Penetration ${lead.penetration}%</div>
+      </div>
+      <div class="chain__arrow">→</div>
+      <div class="chain__node">
+        <div class="chain__kind">Products</div>
+        <div class="chain__title">${esc(p.name)}</div>
+        <div class="chain__meta">${peers.length} comparable products in segment</div>
+      </div>
+      <div class="chain__arrow">→</div>
+      <div class="chain__node" style="border-color:var(--bs-line)">
+        <div class="chain__kind" style="color:var(--bs)">Bestseller score</div>
+        <div class="chain__title">${round(p.bestseller, 1)}%</div>
+        <div class="chain__meta">${delta(p.deltaBs, { unit: ' pts' })}</div>
+      </div>
+      <div class="chain__arrow">+</div>
+      <div class="chain__node" style="border-color:var(--rec-line)">
+        <div class="chain__kind" style="color:var(--rec)">Recommended score</div>
+        <div class="chain__title">${round(p.recommended, 1)}%</div>
+        <div class="chain__meta">${delta(p.deltaRec, { unit: ' pts' })}</div>
+      </div>
+    </div>
+    ${peers.length ? `<div class="grid g3 mt-md">${peers.map((x) => `
+      <a class="card card--link" href="#/products/${x.id}">
+        <div class="row" style="gap:12px">
+          <img src="${x.thumb}" alt="" style="width:52px;border-radius:6px;border:1px solid var(--line)">
+          <div style="min-width:0">
+            <div class="eyebrow">${esc(x.brand)}</div>
+            <div class="small truncate">${esc(x.name)}</div>
+            <div class="row gap-xs mt-xs"><span class="chip chip--bs">${round(x.bestseller, 0)}%</span><span class="chip chip--rec">${round(x.recommended, 0)}%</span></div>
+          </div>
+        </div>
+      </a>`).join('')}</div>` : ''}
+  </section>`;
+}
+
+function opportunitySection(p) {
+  const strength = (v) => (v >= 70 ? 'Strong' : v >= 45 ? 'Moderate' : v > 0 ? 'Weak' : 'None');
+  const rows = [
+    ['Replenishment', p.values.replenishment],
+    ['Colour Renewal', p.values.colorRenewal],
+    ['Price Band Fit', p.values.priceBandFit],
+    ['Competition Gap', p.values.competitionGap],
+    ['Attribute Alignment', p.values.attributeAlignment],
+    ['Stockout Pressure', p.values.stockoutPressure],
+  ];
+  return panel({
+    title: 'Product-level opportunity',
+    sub: 'The recommendation engine expressed as an opportunity view.',
+    actions: `<a class="btn btn--sm" href="#/opportunities">Opportunity engine</a>`,
+    body: `
+      <div class="scorepair" style="grid-template-columns:repeat(3,1fr)">
+        <div class="scorebox scorebox--bs"><div class="scorebox__label">Bestseller</div><div class="scorebox__value">${round(p.bestseller, 0)}<span>%</span></div></div>
+        <div class="scorebox scorebox--rec"><div class="scorebox__label">Recommended</div><div class="scorebox__value">${round(p.recommended, 0)}<span>%</span></div></div>
+        <div class="scorebox scorebox--opp"><div class="scorebox__label">Opportunity</div><div class="scorebox__value">${p.opportunityScore}<span> / 100</span></div></div>
+      </div>
+      <div class="mt-md">
+        ${rows.map(([label, v]) => `<div class="barrow" style="grid-template-columns:150px 1fr 76px">
+          <span class="barrow__label">${label}</span>${meter(v, v >= 45 ? 'meter--opp' : '')}
+          <span class="barrow__val">${strength(v)}</span></div>`).join('')}
+      </div>
+      <p class="small muted mt-sm">Opportunity score blends the Recommended Score (0.42), Bestseller Score (0.26), inverse market saturation (0.18) and attribute alignment (0.14).</p>`,
+  });
+}
+
+/* ---------------------------------------------------------------
+   Compact view — shown when opened from the Product Feed.
+   Key info only, then a grid of similar products.
+   --------------------------------------------------------------- */
+function attrCount(field, value) {
+  const n = DB.products.filter((x) => (field === 'color'
+    ? x.colors.some((c) => c.name === value)
+    : x[field] === value)).length;
+  return { n, d: randInt(rng(`pdc|${field}|${value}`), 4, 34) };
+}
+
+function similarOf(p) {
+  const out = [];
+  DB.products.forEach((x) => {
+    if (x.id === p.id) return;
+    let badge = null;
+    if (x.silhouette === p.silhouette) badge = 'Similar Silhouette';
+    else if (x.colors.some((c) => p.colors.some((pc) => pc.name === c.name))) badge = 'Similar Color';
+    else if (x.pattern === p.pattern) badge = 'Similar Graphic';
+    if (badge) out.push({ p: x, badge });
+  });
+  return out;
+}
+
+function similarCard(x, badge) {
+  const saved = store.isSaved(x.id);
+  return `<article class="pcard pcard--sim">
+    <a class="pcard__img" href="#/products/${x.id}?from=feed"><img loading="lazy" src="${x.thumb}" alt="${esc(x.name)}"></a>
+    <button class="pcard__save ${saved ? 'is-saved' : ''}" data-save="${x.id}" aria-pressed="${saved}" aria-label="Save to My Collections" title="Save to My Collections">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 20.3l-1.4-1.3C5.4 14.3 2 11.2 2 7.5 2 5 4 3 6.5 3 8 3 9.4 3.7 12 6c2.6-2.3 4-3 5.5-3C20 3 22 5 22 7.5c0 3.7-3.4 6.8-8.6 11.5z"/></svg>
+    </button>
+    <div class="pcard__body">
+      <div class="pcard__brand">${esc(x.brand)}</div>
+      <a class="pcard__name" href="#/products/${x.id}?from=feed">${esc(x.name)}</a>
+      <div class="pcard__price">${x.currency}${fmtNum(x.price, 2)}</div>
+      <div class="pcard__scores">
+        <div class="pcard__score pcard__score--bs"><span>Bestseller</span><b>${round(x.bestseller, 1)}%</b></div>
+        <div class="pcard__score pcard__score--rec"><span>Recommended</span><b>${round(x.recommended, 1)}%</b></div>
+      </div>
+      <div class="simfoot"><span class="simbadge">${badge}</span></div>
+    </div>
+  </article>`;
+}
+
+function viewCompact(p, query) {
+  const watched = store.isSaved(p.id);
+  const discount = p.listPrice > p.price ? Math.round((1 - p.price / p.listPrice) * 100) : 0;
+  const trends = p.trendIds.map((id) => DB.trend(id)).filter(Boolean);
+  const theme = trends.length ? sortBy(trends, (t) => t.score)[0].name : `${p.silhouette} ${p.material}`;
+  const brandPool = sortBy(DB.products.filter((x) => x.brandId === p.brandId), (x) => x.bestseller);
+  const rank = brandPool.findIndex((x) => x.id === p.id) + 1;
+  const rankLabel = p.core ? `#${rank} in ${esc(p.brand)}` : 'New';
+
+  const col = attrCount('color', p.colors[0]?.name || '');
+  const sil = attrCount('silhouette', p.silhouette);
+
+  // similar products with sort + pagination via URL
+  let sims = similarOf(p);
+  const sort = query.psort || 'default';
+  if (sort === 'asc') sims = sortBy(sims, (s) => s.p.price, 'asc');
+  else if (sort === 'desc') sims = sortBy(sims, (s) => s.p.price, 'desc');
+  const brandsCount = new Set(sims.map((s) => s.p.brandId)).size;
+  const perPage = 8;
+  const page = Math.max(1, Number(query.ppage) || 1);
+  const pages = Math.max(1, Math.ceil(sims.length / perPage));
+  const cur = Math.min(page, pages);
+  const shown = sims.slice((cur - 1) * perPage, cur * perPage);
+  const qs = (extra) => `#/products/${p.id}?from=feed&psort=${sort}&${extra}`;
+
+  const info = (label, value) => `<div class="pdc-info"><span class="pdc-info__k">${label}</span><span class="pdc-info__v">${value}</span></div>`;
+
+  return `
+  <div class="row gap-xs pdc-back">
+    <a class="arrowlink" href="#/products" style="transform:scaleX(-1)"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h13M13 6l6 6-6 6"/></svg></a>
+    <a class="small muted" href="#/products">Product details</a>
+  </div>
+
+  <div class="pdc">
+    ${gallery(p)}
+
+    <div class="pdc__cards">
+      <div class="card pdc-card">
+        <div class="between">
+          <div>
+            <div class="pdc__brand">${esc(p.brand)}</div>
+            <h1 class="pdc__name">${esc(p.name)}</h1>
+            <div class="pdc__price"><strong>${p.currency}${fmtNum(p.price, 2)}</strong>
+              ${discount ? `<del>${p.currency}${fmtNum(p.listPrice, 2)}</del><span class="chip chip--down">−${discount}%</span>` : ''}</div>
+          </div>
+          <div class="row gap-xs">
+            <button class="pcard__save ${watched ? 'is-saved' : ''}" data-save="${p.id}" aria-pressed="${watched}" aria-label="Save to My Collections" title="Save to My Collections">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 20.3l-1.4-1.3C5.4 14.3 2 11.2 2 7.5 2 5 4 3 6.5 3 8 3 9.4 3.7 12 6c2.6-2.3 4-3 5.5-3C20 3 22 5 22 7.5c0 3.7-3.4 6.8-8.6 11.5z"/></svg>
+            </button>
+            <a class="iconbtn" href="${p.url}" target="_blank" rel="noopener" title="Open brand page" aria-label="Open brand page">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 4h6v6M20 4l-8 8M10 6H5v13h13v-5"/></svg>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="card pdc-card">
+        <div class="eyebrow">Theme</div>
+        <div class="pdc-theme">${esc(theme)}</div>
+      </div>
+
+      <div class="card pdc-card">
+        <div class="pdc-infogrid">
+          ${info('Launched date', fmtDate(p.seenFrom))}
+          ${info('Product rank', rankLabel)}
+          ${info('Discount', discount ? `${discount}%` : '—')}
+          ${info('Market', esc(DB.market(p.market)?.name || '—'))}
+          ${info('Listing price', `${p.currency}${fmtNum(p.listPrice, 0)}`)}
+          ${info('Category', esc(p.category))}
+        </div>
+      </div>
+
+      <div class="card pdc-card">
+        <div class="eyebrow">Product attributes</div>
+        <div class="row row--wrap gap-xs mt-xs">
+          <span class="pdc-attr"><span class="swatchdot" style="background:${p.colors[0]?.hex || '#ccc'}"></span>${esc(p.colors[0]?.name || '—')} <em>${col.n}</em> ${delta(col.d)}</span>
+          <span class="pdc-attr"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg>${esc(p.silhouette)} <em>${sil.n}</em> ${delta(sil.d)}</span>
+        </div>
+      </div>
+
+      <div class="card pdc-card">
+        <div class="eyebrow">Performance signals</div>
+        <div class="row row--wrap gap-xs mt-xs">
+          <span class="pdc-sig">Replenished <em>${p.values.replenishment}/100</em></span>
+          <span class="pdc-sig">Discount resistance <em>${p.values.discountResistance}%</em></span>
+          <span class="pdc-sig">Stockout pressure <em>${p.values.stockoutPressure}/100</em></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="sec">
+    <div class="between pdc-simhead">
+      <div class="row gap-xs">
+        <span class="eyebrow">All similar products</span>
+        <span class="xsmall muted-2">${brandsCount} brands · ${sims.length} products</span>
+      </div>
+      <div class="row gap-xs">
+        <span class="xsmall muted-2">Sort by price</span>
+        <select class="select select--sm" data-nav-select="${qs('ppage=1').replace(`psort=${sort}`, 'psort=%s')}">
+          <option value="default" ${sort === 'default' ? 'selected' : ''}>Default</option>
+          <option value="asc" ${sort === 'asc' ? 'selected' : ''}>Low → High</option>
+          <option value="desc" ${sort === 'desc' ? 'selected' : ''}>High → Low</option>
+        </select>
+      </div>
+    </div>
+    <div class="pgrid">${shown.map((s) => similarCard(s.p, s.badge)).join('')}</div>
+    ${pages > 1 ? `<div class="pdc-pager">
+      ${cur > 1 ? `<a class="btn btn--sm" href="${qs(`ppage=${cur - 1}`)}">Previous</a>` : '<span class="btn btn--sm" style="opacity:.4;pointer-events:none">Previous</span>'}
+      ${Array.from({ length: pages }, (_, i) => i + 1).slice(Math.max(0, cur - 3), Math.max(0, cur - 3) + 5).map((n) => `<a class="btn btn--sm ${n === cur ? 'btn--primary' : ''}" href="${qs(`ppage=${n}`)}">${n}</a>`).join('')}
+      ${cur < pages ? `<a class="btn btn--sm" href="${qs(`ppage=${cur + 1}`)}">Next</a>` : '<span class="btn btn--sm" style="opacity:.4;pointer-events:none">Next</span>'}
+    </div>` : ''}
+  </section>`;
+}
+
+export function view({ id }, query = {}) {
+  const p = DB.product(id);
+  if (!p) return emptyState('Product not found', 'The product ID does not exist in this prototype dataset.', '<a class="btn" href="#/products">Back to product scores</a>');
+  if (query.from === 'feed') return viewCompact(p, query);
+  return viewFull(p, query);
+}
+
+function viewFull(p, query = {}) {
+  const watched = store.isSaved(p.id);
+  const discount = p.listPrice > p.price ? Math.round((1 - p.price / p.listPrice) * 100) : 0;
+  const brandPool = sortBy(DB.products.filter((x) => x.brandId === p.brandId), (x) => x.bestseller);
+  const rank = brandPool.findIndex((x) => x.id === p.id) + 1;
+  const rankLabel = p.core ? `#${rank} in ${esc(p.brand)}` : 'New';
+  const col = attrCount('color', p.colors[0]?.name || '');
+  const sil = attrCount('silhouette', p.silhouette);
+  const info = (label, value) => `<div class="pdc-info"><span class="pdc-info__k">${label}</span><span class="pdc-info__v">${value}</span></div>`;
+
+  // similar products with sort + pagination via URL
+  let sims = similarOf(p);
+  const sort = query.psort || 'default';
+  if (sort === 'asc') sims = sortBy(sims, (s) => s.p.price, 'asc');
+  else if (sort === 'desc') sims = sortBy(sims, (s) => s.p.price, 'desc');
+  const brandsCount = new Set(sims.map((s) => s.p.brandId)).size;
+  const perPage = 8;
+  const page = Math.max(1, Number(query.ppage) || 1);
+  const pages = Math.max(1, Math.ceil(sims.length / perPage));
+  const cur = Math.min(page, pages);
+  const shown = sims.slice((cur - 1) * perPage, cur * perPage);
+  const qs = (extra) => `#/products/${p.id}?psort=${sort}&${extra}`;
+
+  return `
+  <div class="row gap-xs pdc-back">
+    <a class="arrowlink" href="#/best-sellers" style="transform:scaleX(-1)"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h13M13 6l6 6-6 6"/></svg></a>
+    <a class="small muted" href="#/best-sellers">Back to Best Sellers</a>
+  </div>
+
+  <div class="pdc pdc--attached">
+    ${gallery(p)}
+
+    <div class="pdc__cards">
+      <div class="card pdc-card">
+        <div class="between">
+          <div>
+            <div class="pdc__brand">${esc(p.brand)}${p.subBrand ? ` · ${esc(p.subBrand)}` : ''}</div>
+            <h1 class="pdc__name">${esc(p.name)}</h1>
+            <div class="pdc__price"><strong>${p.currency}${fmtNum(p.price, 2)}</strong>
+              ${discount ? `<del>${p.currency}${fmtNum(p.listPrice, 2)}</del><span class="chip chip--down">−${discount}%</span>` : ''}</div>
+          </div>
+          <div class="row gap-xs">
+            <button class="pcard__save ${watched ? 'is-saved' : ''}" data-save="${p.id}" aria-pressed="${watched}" aria-label="Save to My Collections" title="Save to My Collections">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 20.3l-1.4-1.3C5.4 14.3 2 11.2 2 7.5 2 5 4 3 6.5 3 8 3 9.4 3.7 12 6c2.6-2.3 4-3 5.5-3C20 3 22 5 22 7.5c0 3.7-3.4 6.8-8.6 11.5z"/></svg>
+            </button>
+            <a class="iconbtn" href="${p.url}" target="_blank" rel="noopener" title="Open brand page" aria-label="Open brand page">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 4h6v6M20 4l-8 8M10 6H5v13h13v-5"/></svg>
+            </a>
+          </div>
+        </div>
+        <div class="row gap-xs mt-sm pdscore-actions">
+          <button class="btn btn--primary" data-validate="${p.id}" data-kind="bs">See the evidence</button>
+          <a class="btn btn--ghost" href="${p.url}" target="_blank" rel="noopener">Brand page ↗</a>
+        </div>
+      </div>
+
+      <div class="card pdc-card">
+        <div class="pdscore-overview">
+          <article class="pdscore-total pdscore-total--bs">
+            <div><span>Bestseller Score</span><strong>${round(p.bestseller, 1)}%</strong></div>
+            <div class="pdscore-bar"><i style="width:${p.bestseller}%"></i></div>
+          </article>
+          <article class="pdscore-total pdscore-total--rec">
+            <div><span>Recommended Score</span><strong>${round(p.recommended, 1)}%</strong></div>
+            <div class="pdscore-bar"><i style="width:${p.recommended}%"></i></div>
+          </article>
+        </div>
+      </div>
+
+      <div class="card pdc-card">
+        <div class="pdc-infogrid">
+          ${info('Launched date', fmtDate(p.seenFrom))}
+          ${info('Product rank', rankLabel)}
+          ${info('Discount', discount ? `${discount}%` : '—')}
+          ${info('Market', esc(DB.market(p.market)?.name || '—'))}
+          ${info('Listing price', `${p.currency}${fmtNum(p.listPrice, 0)}`)}
+          ${info('Product category', esc(p.category))}
+        </div>
+      </div>
+
+      <div class="card pdc-card">
+        <div class="eyebrow">Product attributes</div>
+        <div class="row row--wrap gap-xs mt-xs">
+          <span class="pdc-attr"><span class="swatchdot" style="background:${p.colors[0]?.hex || '#ccc'}"></span>${esc(p.colors[0]?.name || '—')} <em>${col.n}</em> ${delta(col.d)}</span>
+          <span class="pdc-attr"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg>${esc(p.silhouette)} <em>${sil.n}</em> ${delta(sil.d)}</span>
+        </div>
+      </div>
+
+      <div class="card pdc-card">
+        <div class="eyebrow">Performance signals</div>
+        <div class="row row--wrap gap-xs mt-xs">
+          <span class="pdc-sig">Replenished <em>${p.values.replenishment}/100</em></span>
+          <span class="pdc-sig">Discount resistance <em>${p.values.discountResistance}%</em></span>
+          <span class="pdc-sig">Stockout pressure <em>${p.values.stockoutPressure}/100</em></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="sec">
+    <div class="between pdc-simhead">
+      <div class="row gap-xs">
+        <span class="eyebrow">All similar products</span>
+        <span class="xsmall muted-2">${brandsCount} brands · ${sims.length} products</span>
+      </div>
+      <div class="row gap-xs">
+        <span class="xsmall muted-2">Sort by price</span>
+        <select class="select select--sm" data-nav-select="${qs('ppage=1').replace(`psort=${sort}`, 'psort=%s')}">
+          <option value="default" ${sort === 'default' ? 'selected' : ''}>Default</option>
+          <option value="asc" ${sort === 'asc' ? 'selected' : ''}>Low → High</option>
+          <option value="desc" ${sort === 'desc' ? 'selected' : ''}>High → Low</option>
+        </select>
+      </div>
+    </div>
+    <div class="pgrid">${shown.map((s) => similarCard(s.p, s.badge)).join('')}</div>
+    ${pages > 1 ? `<div class="pdc-pager">
+      ${cur > 1 ? `<a class="btn btn--sm" href="${qs(`ppage=${cur - 1}`)}">Previous</a>` : '<span class="btn btn--sm" style="opacity:.4;pointer-events:none">Previous</span>'}
+      ${Array.from({ length: pages }, (_, i) => i + 1).slice(Math.max(0, cur - 3), Math.max(0, cur - 3) + 5).map((n) => `<a class="btn btn--sm ${n === cur ? 'btn--primary' : ''}" href="${qs(`ppage=${n}`)}">${n}</a>`).join('')}
+      ${cur < pages ? `<a class="btn btn--sm" href="${qs(`ppage=${cur + 1}`)}">Next</a>` : '<span class="btn btn--sm" style="opacity:.4;pointer-events:none">Next</span>'}
+    </div>` : ''}
+  </section>`;
+}
+
+export default { view };

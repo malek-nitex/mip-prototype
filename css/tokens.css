@@ -1,0 +1,84 @@
+﻿/* ============================================================
+   MIP design tokens - flat editorial theme
+   Sharp corners, paper-white surfaces, hairline greys,
+   monochrome chrome with green/red trend accents.
+   ============================================================ */
+:root {
+  --bg-0: #ffffff;
+  --bg-1: #fafafa;
+  --bg-2: #f5f5f5;
+  --bg-3: #ebebeb;
+  --bg-4: #e5e5e5;
+  --bg-elev: #ffffff;
+  --bg-inset: #f5f5f5;
+
+  --line: #e5e5e5;
+  --line-2: #d4d4d4;
+  --line-3: #a3a3a3;
+
+  --ink: #1d1d1d;
+  --ink-2: #2d2d2d;
+  --ink-3: #525252;
+  --ink-4: #737373;
+  --ink-5: #a3a3a3;
+
+  --gold: #8a6f1e;
+  --gold-soft: #a3861f;
+  --champagne: #8a6f1e;
+  --ice: #2f6f9e;
+  --ice-soft: #4a89b6;
+  --plum: #9810fa;
+  --clay: #a35c40;
+
+  --bs: #a2761a;
+  --bs-dim: rgba(162, 118, 26, 0.09);
+  --bs-line: rgba(162, 118, 26, 0.30);
+  --rec: #2f6f9e;
+  --rec-dim: rgba(47, 111, 158, 0.09);
+  --rec-line: rgba(47, 111, 158, 0.30);
+  --opp: #008236;
+  --opp-dim: rgba(0, 130, 54, 0.09);
+
+  --up: #008236;
+  --up-dim: #ecfdf5;
+  --down: #ea0808;
+  --down-dim: #ffe3e3;
+  --warn: #9a6a00;
+  --warn-dim: #fdf6e3;
+  --info: #2f6f9e;
+  --info-dim: rgba(47, 111, 158, 0.1);
+  --neutral: #737373;
+
+  --lc-emerging: #6b52b5;
+  --lc-growing: #008236;
+  --lc-peak: #a2761a;
+  --lc-stable: #2f6f9e;
+  --lc-declining: #ea0808;
+
+  --r-xs: 0px;
+  --r-sm: 0px;
+  --r-md: 0px;
+  --r-lg: 0px;
+  --r-xl: 0px;
+  --r-pill: 0px;
+
+  --sh-1: none;
+  --sh-2: none;
+  --sh-3: 0 12px 40px -14px rgba(0, 0, 0, 0.28);
+  --sh-pop: 0 6px 22px -8px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--line-2);
+
+  --f-display: "PP Neue Montreal", "Neue Montreal", "Segoe UI", Arial, system-ui, -apple-system, Helvetica, sans-serif;
+  --f-sans: "PP Neue Montreal", "Neue Montreal", "Segoe UI", Arial, system-ui, -apple-system, Helvetica, sans-serif;
+  --f-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, Consolas, "Liberation Mono", monospace;
+
+  --sidebar-w: 260px;
+  --sidebar-w-collapsed: 68px;
+  --topbar-h: 62px;
+  --page-max: 1840px;
+  --gutter: 32px;
+
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur: 150ms;
+}
+
+@media (max-width: 1200px) { :root { --gutter: 22px; } }
