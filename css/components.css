@@ -7,7 +7,15 @@
 .pagehead__main { min-width: 0; }
 .pagehead__main .eyebrow { margin-bottom: 9px; }
 .pagehead h1 { font-family: var(--f-display); font-size: 34px; font-weight: 400; letter-spacing: -0.02em; }
-.pagehead--feed h1 { font-size: 20px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; }
+/* Feed heads sit in the same top band as the sidebar logo so the title aligns
+   with the Nitex logo row. -30px cancels the .view top padding. */
+.pagehead--feed {
+  align-items: center;
+  min-height: var(--topbar-h);
+  margin-top: -30px;
+  margin-bottom: 8px;
+}
+.pagehead--feed h1 { font-size: 20px; font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; }
 .pagehead p { color: var(--ink-3); font-size: 13.5px; margin-top: 9px; max-width: 74ch; line-height: 1.6; }
 .pagehead__aside { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 

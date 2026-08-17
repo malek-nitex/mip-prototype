@@ -386,7 +386,8 @@
 /* ============================================================
    Product Feed � dropdown filter bar + Top Attributes
    ============================================================ */
-.feedfilters { display: flex; flex-direction: column; gap: 12px; margin: 6px 0 18px; }
+.feedfilters { display: flex; flex-direction: column; gap: 12px; margin: 0 0 18px; }
+.feedfilters:has(.msel.is-open) { position: relative; z-index: 100; }
 .feedfilters__row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
 .feedfilters__spacer { flex: 1 1 auto; }
 
@@ -400,6 +401,45 @@
 .ff__sel:focus { outline: none; }
 .ff:focus-within { border-color: var(--line-3); }
 .ff__chev { position: absolute; right: 9px; pointer-events: none; opacity: .5; color: var(--ink-3); }
+.ff__dot { position: absolute; left: 12px; width: 12px; height: 12px; border-radius: 50%;
+  border: 1px solid rgba(0,0,0,.18); pointer-events: none; }
+.ff--swatch .ff__sel { padding-left: 30px; }
+
+/* ---- searchable multi-select filter (Silhouette / Color / Graphic / Details) ---- */
+.msel { position: relative; display: inline-flex; }
+.msel.is-open { z-index: 60; }
+.msel__btn { display: inline-flex; align-items: center; gap: 22px; height: 36px; padding: 0 10px 0 12px;
+  background: var(--bg-1); border: 1px solid var(--line); cursor: pointer; font-family: var(--f-sans);
+  font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+.msel.is-active .msel__btn { border-left: 3px solid #000; background: #ebebeb; color: #000; font-weight: 600; }
+.msel.is-open .msel__btn { border-color: var(--line-3); }
+.msel__chev { opacity: .5; color: var(--ink-3); transition: transform var(--dur) var(--ease); }
+.msel.is-open .msel__chev { transform: rotate(180deg); }
+.msel__panel { position: absolute; z-index: 200; top: calc(100% + 6px); left: 0; width: 280px;
+  background: var(--bg-elev); border: 1px solid var(--line-2); border-radius: var(--r-sm);
+  box-shadow: var(--sh-2); padding: 10px; }
+.msel__search { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 10px;
+  border: 1px solid var(--line-2); border-radius: var(--r-sm); color: var(--ink-4); margin-bottom: 8px; }
+.msel__input { flex: 1 1 auto; border: 0; background: transparent; font-size: 13px; color: var(--ink);
+  font-family: var(--f-sans); }
+.msel__input:focus { outline: none; }
+.msel__list { max-height: 260px; overflow-y: auto; }
+.msel__opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 8px;
+  background: transparent; border: 0; cursor: pointer; text-align: left; border-radius: var(--r-sm); }
+.msel__opt:hover { background: var(--bg-2); }
+.msel__opt.is-on { background: #f3f2f0; }
+.msel__swatch { width: 16px; height: 16px; border-radius: 3px; flex: none; border: 1px solid rgba(0,0,0,.12); }
+.msel__swatch--icon { display: grid; place-items: center; background: var(--bg-3); color: var(--ink-4); }
+.msel__name { flex: 1 1 auto; min-width: 0; font-size: 13px; color: var(--ink); text-transform: none;
+  letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.msel__count { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.msel__check { color: var(--ink); opacity: 0; flex: none; }
+.msel__opt.is-on .msel__check { opacity: 1; }
+.msel__empty { padding: 16px 8px; text-align: center; font-size: 12.5px; color: var(--ink-4); }
+.msel__clear { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 6px; padding: 10px 8px;
+  background: transparent; border: 0; border-top: 1px solid var(--line); cursor: pointer;
+  font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); }
+.msel__clear:hover { color: var(--ink); }
 
 .seg--window button { min-width: 46px; }
 

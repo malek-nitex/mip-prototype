@@ -142,7 +142,9 @@ kbd {
 
 /* ---------------- view ---------------- */
 .view { flex: 1 1 auto; padding: 30px var(--gutter) 72px; max-width: var(--page-max); width: 100%; }
-.view > * { animation: fadeUp .26s var(--ease) both; }
+/* Entrance animation plays only on route changes (see router.render),
+   not on in-page re-renders, so filter/dropdown updates don't flash. */
+.view--enter > * { animation: fadeUp .26s var(--ease) both; }
 
 .appfoot {
   display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;

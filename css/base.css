@@ -14,14 +14,17 @@
   src: url("fonts/PPNeueMontreal-Medium.woff2") format("woff2");
   font-weight: 500; font-style: normal; font-display: swap;
 }
+/* Weights 600 & 700 intentionally remapped to the Medium (500) file so the UI
+   reads light/thin (like the Nitex reference) instead of bold. Swap these src
+   URLs back to SemiBold/Bold to restore the heavier look. */
 @font-face {
   font-family: "PP Neue Montreal";
-  src: url("fonts/PPNeueMontreal-SemiBold.woff2") format("woff2");
+  src: url("fonts/PPNeueMontreal-Medium.woff2") format("woff2");
   font-weight: 600; font-style: normal; font-display: swap;
 }
 @font-face {
   font-family: "PP Neue Montreal";
-  src: url("fonts/PPNeueMontreal-Bold.woff2") format("woff2");
+  src: url("fonts/PPNeueMontreal-Medium.woff2") format("woff2");
   font-weight: 700; font-style: normal; font-display: swap;
 }
 
@@ -44,7 +47,7 @@ body {
 
 ::selection { background: rgba(0, 0, 0, 0.12); }
 
-h1, h2, h3, h4, h5 { margin: 0; font-weight: 500; letter-spacing: -0.011em; }
+h1, h2, h3, h4, h5 { margin: 0; font-weight: 400; letter-spacing: -0.011em; }
 p { margin: 0; }
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; color: inherit; }

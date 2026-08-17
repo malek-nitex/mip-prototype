@@ -41,6 +41,7 @@ export function match(path) {
 }
 
 let currentMatch = null;
+let lastPath = null;
 export const getMatch = () => currentMatch;
 
 export function render() {
@@ -56,7 +57,17 @@ export function render() {
     html = `<div class="empty"><h4>Something went wrong</h4><p class="small">${err.message}</p></div>`;
   }
   view.innerHTML = html;
-  window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+  /* Only jump to top when the route actually changed — in-page re-renders
+     (filters, toggles, dropdowns) should preserve the scroll position. */
+  if (path !== lastPath) {
+    /* Play the fade-up entrance only on real navigation, not in-page
+       re-renders (filters/dropdowns/typing) which would flash the page. */
+    view.classList.remove('view--enter');
+    void view.offsetWidth; /* restart the animation */
+    view.classList.add('view--enter');
+    window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+    lastPath = path;
+  }
   afterRender(m, view);
 }
 

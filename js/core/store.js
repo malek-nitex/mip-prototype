@@ -10,10 +10,10 @@ const DEFAULTS = {
   categoryId: 'all',
   productStatus: 'all',         // all | bestseller | recommended | new | restocked
   priceBand: 'all',             // all | u50 | 50-100 | 100-150 | 150+
-  silhouette: 'all',
-  color: 'all',
-  graphic: 'all',               // pattern / print
-  detail: 'all',
+  silhouette: [],
+  color: [],
+  graphic: [],               // pattern / print
+  detail: [],
   window: '15d',                // 7d | 15d | 30d | custom
   customFrom: null,
   customTo: null,
@@ -30,6 +30,8 @@ const DEFAULTS = {
   lifecycle: 'all',
   trendType: 'all',
   sidebarCollapsed: false,
+  openFilter: null,             // key of the currently open multi-select dropdown
+  filterSearch: '',             // search text inside the open multi-select
   selected: [],
   watchlist: [],
   collections: [],
@@ -43,6 +45,13 @@ function load() {
     s = raw ? { ...DEFAULTS, ...JSON.parse(raw) } : { ...DEFAULTS };
   } catch { s = { ...DEFAULTS }; }
   if (!Array.isArray(s.collections)) s.collections = [];
+  // migrate legacy single-value attribute filters into multi-select arrays
+  ['silhouette', 'color', 'graphic', 'detail'].forEach((k) => {
+    if (!Array.isArray(s[k])) s[k] = (!s[k] || s[k] === 'all') ? [] : [s[k]];
+  });
+  // transient UI state should never survive a reload
+  s.openFilter = null;
+  s.filterSearch = '';
   // migrate a legacy flat watchlist into a starter collection
   if (!s.collections.length && Array.isArray(s.watchlist) && s.watchlist.length) {
     s.collections = [{ id: 'col-saved', name: 'Saved designs', items: [...s.watchlist], createdAt: Date.now() }];
@@ -81,6 +90,13 @@ export const store = {
     return s;
   },
   clearSelection() { this.set({ selected: [] }); },
+  /* multi-select attribute filters (silhouette / color / graphic / detail) */
+  toggleMulti(key, value) {
+    const cur = Array.isArray(state[key]) ? state[key] : [];
+    const next = cur.includes(value) ? cur.filter((x) => x !== value) : [...cur, value];
+    this.set({ [key]: next });
+    return next;
+  },
 
   /* ---------------- collections (folders) ---------------- */
   collection(id) { return state.collections.find((c) => c.id === id); },
@@ -126,10 +142,12 @@ export const store = {
     if (state.categoryId !== 'all') out.push({ k: 'categoryId', label: 'Category', value: state.categoryId, reset: 'all' });
     if (state.priceBand !== 'all') out.push({ k: 'priceBand', label: 'Price', value: state.priceBand, reset: 'all' });
     if (state.season !== 'all') out.push({ k: 'season', label: 'Season', value: state.season, reset: 'all' });
-    if (state.silhouette !== 'all') out.push({ k: 'silhouette', label: 'Silhouette', value: state.silhouette, reset: 'all' });
-    if (state.color !== 'all') out.push({ k: 'color', label: 'Colour', value: state.color, reset: 'all' });
-    if (state.graphic !== 'all') out.push({ k: 'graphic', label: 'Graphic', value: state.graphic, reset: 'all' });
-    if (state.detail !== 'all') out.push({ k: 'detail', label: 'Details', value: state.detail, reset: 'all' });
+    const multi = [['silhouette', 'Silhouette'], ['color', 'Colour'], ['graphic', 'Graphic'], ['detail', 'Details']];
+    multi.forEach(([k, label]) => {
+      (Array.isArray(state[k]) ? state[k] : []).forEach((value) => {
+        out.push({ k, label, value, multi: true });
+      });
+    });
     if (state.marketId !== 'global') out.push({ k: 'marketId', label: 'Region', value: state.marketId, reset: 'global' });
     if (state.core !== 'all') out.push({ k: 'core', label: 'Core', value: state.core === 'with' ? 'With core' : 'Without core', reset: 'all' });
     if (state.minBs > 0) out.push({ k: 'minBs', label: 'Bestseller ≥', value: state.minBs, reset: 0 });

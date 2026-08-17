@@ -159,6 +159,40 @@ onAfterRender((m) => {
 function rerender() { buildNav(); render(); }
 
 document.addEventListener('click', (e) => {
+  /* --- close an open multi-select dropdown when clicking outside any .msel --- */
+  if (store.get('openFilter') && !e.target.closest('.msel')) {
+    store.set({ openFilter: null, filterSearch: '' }, { silent: true });
+    render();
+    return;
+  }
+
+  /* --- multi-select dropdown: open / close --- */
+  const mselToggle = e.target.closest('[data-msel-toggle]');
+  if (mselToggle) {
+    const key = mselToggle.dataset.mselToggle;
+    const cur = store.get('openFilter');
+    store.set({ openFilter: cur === key ? null : key, filterSearch: '' });
+    render();
+    return;
+  }
+  /* --- multi-select: toggle one value --- */
+  const multiTog = e.target.closest('[data-multi-toggle]');
+  if (multiTog) {
+    const idx = multiTog.dataset.multiToggle.indexOf('|');
+    const key = multiTog.dataset.multiToggle.slice(0, idx);
+    const value = multiTog.dataset.multiToggle.slice(idx + 1);
+    store.toggleMulti(key, value);
+    render();
+    return;
+  }
+  /* --- multi-select: clear all values for one key --- */
+  const multiClr = e.target.closest('[data-multi-clear]');
+  if (multiClr) {
+    store.set({ [multiClr.dataset.multiClear]: [] });
+    render();
+    return;
+  }
+
   /* --- store-driven buttons (filters, toggles, brand rail) --- */
   const sb = e.target.closest('[data-store-btn]');
   if (sb) {

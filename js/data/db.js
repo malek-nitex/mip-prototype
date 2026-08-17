@@ -285,10 +285,12 @@ export const DB = {
     if (f.categoryId && f.categoryId !== 'all') out = out.filter((p) => p.categoryId === f.categoryId);
     if (f.marketId && f.marketId !== 'global') out = out.filter((p) => p.market === f.marketId);
     if (f.season && f.season !== 'all') out = out.filter((p) => p.season === f.season);
-    if (f.silhouette && f.silhouette !== 'all') out = out.filter((p) => p.silhouette === f.silhouette);
-    if (f.color && f.color !== 'all') out = out.filter((p) => p.colors.some((c) => c.name === f.color));
-    if (f.graphic && f.graphic !== 'all') out = out.filter((p) => p.pattern === f.graphic);
-    if (f.detail && f.detail !== 'all') out = out.filter((p) => p.detail === f.detail);
+    const multiHas = (f2, val) => Array.isArray(f2) ? f2.includes(val) : (f2 && f2 !== 'all' && f2 === val);
+    const multiOn = (f2) => Array.isArray(f2) ? f2.length > 0 : (f2 && f2 !== 'all');
+    if (multiOn(f.silhouette)) out = out.filter((p) => multiHas(f.silhouette, p.silhouette));
+    if (multiOn(f.color)) out = out.filter((p) => p.colors.some((c) => multiHas(f.color, c.name)));
+    if (multiOn(f.graphic)) out = out.filter((p) => multiHas(f.graphic, p.pattern));
+    if (multiOn(f.detail)) out = out.filter((p) => multiHas(f.detail, p.detail));
     if (f.productStatus && f.productStatus !== 'all') {
       const st = f.productStatus;
       out = out.filter((p) => (
