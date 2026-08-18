@@ -90,7 +90,7 @@ export function trendChart(points, {
 }
 
 /* ------------------------------------------------------------------
-   Multi-series line (e.g. Bestseller vs Recommended history)
+   Multi-series line (e.g. Recommended vs Bestseller history)
    series: [{ name, color, points:[{label, value}], dashed }]
    ------------------------------------------------------------------ */
 export function multiLine(series, { h = 220, unit = '', showAxis = true, yMin, yMax } = {}) {
@@ -106,6 +106,7 @@ export function multiLine(series, { h = 220, unit = '', showAxis = true, yMin, y
   const X = (i) => scale(i, 0, n - 1, P.l, W - P.r);
   const Y = (v) => scale(v, min, max, H - P.b, P.t);
   const gridVals = [0, 0.33, 0.66, 1].map((t) => min + (max - min) * t);
+  const xTicks = [...new Set([0, 0.25, 0.5, 0.75, 1].map((t) => Math.round((n - 1) * t)))];
 
   const paths = series.map((s) => {
     const d = s.points.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(p.value).toFixed(1)}`).join(' ');
@@ -122,8 +123,7 @@ export function multiLine(series, { h = 220, unit = '', showAxis = true, yMin, y
     ${gridVals.map((v) => `<line class="grid-line" x1="${P.l}" x2="${W - P.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/>
       ${showAxis ? `<text class="axis-label" x="4" y="${(Y(v) + 3).toFixed(1)}">${Math.round(v)}</text>` : ''}`).join('')}
     ${paths}${hits}
-    <text class="axis-label" x="${P.l}" y="${H - 8}">${esc(series[0].points[0]?.label || '')}</text>
-    <text class="axis-label" x="${W - P.r}" y="${H - 8}" text-anchor="end">${esc(series[0].points[series[0].points.length - 1]?.label || '')}</text>
+    ${showAxis ? xTicks.map((i) => `<text class="axis-label" x="${X(i).toFixed(1)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}">${esc(series[0].points[i]?.label || '')}</text>`).join('') : ''}
   </svg>`;
 }
 

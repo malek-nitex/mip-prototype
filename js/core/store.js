@@ -12,6 +12,8 @@ const DEFAULTS = {
   productStatus: 'all',         // all | bestseller | recommended | new | restocked
   minPrice: 0,
   silhouette: [],
+  material: [],
+  patternType: [],
   color: [],
   graphic: [],               // pattern / print
   detail: [],
@@ -56,7 +58,7 @@ function load() {
   } catch { s = { ...DEFAULTS }; }
   if (!Array.isArray(s.collections)) s.collections = [];
   // migrate legacy single-value attribute filters into multi-select arrays
-  ['category', 'silhouette', 'color', 'graphic', 'detail'].forEach((k) => {
+  ['category', 'silhouette', 'material', 'patternType', 'color', 'graphic', 'detail'].forEach((k) => {
     if (!Array.isArray(s[k])) s[k] = (!s[k] || s[k] === 'all') ? [] : [s[k]];
   });
   // Brand filters are multi-select. Migrate the Product Feed's legacy single value.
@@ -105,7 +107,7 @@ export const store = {
     return s;
   },
   clearSelection() { this.set({ selected: [] }); },
-  /* multi-select attribute filters (silhouette / color / graphic / detail) */
+  /* multi-select attribute filters (silhouette / material / pattern type / color / graphic / detail) */
   toggleMulti(key, value) {
     const cur = Array.isArray(state[key]) ? state[key] : [];
     const next = cur.includes(value) ? cur.filter((x) => x !== value) : [...cur, value];
@@ -147,7 +149,7 @@ export const store = {
       marketId: state.marketId, season: state.season, core: state.core, q: state.q,
       sort: state.sort, dir: state.dir, minBs: state.minBs, minRec: state.minRec,
       minPrice: state.minPrice, maxPrice: state.maxPrice, productStatus: state.productStatus,
-      silhouette: state.silhouette, color: state.color, graphic: state.graphic, detail: state.detail,
+      silhouette: state.silhouette, material: state.material, patternType: state.patternType, color: state.color, graphic: state.graphic, detail: state.detail,
     };
   },
   activeFilterChips() {
@@ -161,7 +163,7 @@ export const store = {
       out.push({ k: 'priceRange', label: 'Price', value: range, reset: '' });
     }
     if (state.season !== 'all') out.push({ k: 'season', label: 'Season', value: state.season, reset: 'all' });
-    const multi = [['category', 'Category'], ['silhouette', 'Silhouette'], ['color', 'Colour'], ['graphic', 'Graphic'], ['detail', 'Details']];
+    const multi = [['category', 'Category'], ['silhouette', 'Silhouette'], ['material', 'Material'], ['patternType', 'Pattern Type'], ['color', 'Colour'], ['graphic', 'Graphic'], ['detail', 'Details']];
     multi.forEach(([k, label]) => {
       (Array.isArray(state[k]) ? state[k] : []).forEach((value) => {
         out.push({ k, label, value, multi: true });

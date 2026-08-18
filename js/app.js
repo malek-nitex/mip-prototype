@@ -6,7 +6,7 @@ import store from './core/store.js';
 import { route, start, render, navigate, getMatch, setNotFound } from './core/router.js';
 import { onAfterRender } from './core/router.js';
 import { $, $$, on, esc, debounce, round, fmtDate, TODAY, iso, addDays } from './core/util.js';
-import { openDrawer, openModal, closeOverlays, toast, drawerHead, emptyState, scoreBox, dualScore } from './components/ui.js';
+import { openDrawer, openModal, closeOverlays, toast, drawerHead, emptyState, scoreBox } from './components/ui.js';
 import { openValidation, validationSteps } from './components/validation.js';
 import { openCalendarPopover, close as closeCalendar } from './components/calendar.js';
 import { openCollectionPicker, close as closeColPicker } from './components/collectionPicker.js';
@@ -348,15 +348,15 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-compare]')) {
     const items = store.get('selected').map((id) => DB.product(id)).filter(Boolean);
     if (!items.length) { toast('Nothing selected', 'Select products in the table first', 'warn'); return; }
-    openModal(`${drawerHead('Score comparison', `${items.length} products · Bestseller and Recommended kept separate`)}
+    openModal(`${drawerHead('Score comparison', `${items.length} products · Recommended and Bestseller kept separate`)}
       <div style="padding:18px 20px">
         <div class="tablescroll"><table class="tbl" style="min-width:560px">
-          <thead><tr><th>Product</th><th>Brand</th><th>Bestseller</th><th>Recommended</th><th>Opportunity</th></tr></thead>
+          <thead><tr><th>Product</th><th>Brand</th><th>Recommended</th><th>Bestseller</th><th>Opportunity</th></tr></thead>
           <tbody>${items.map((p) => `<tr>
             <td><a href="#/products/${p.id}">${esc(p.name)}</a></td>
             <td class="muted">${esc(p.brand)}</td>
-            <td>${dualScore(p).replace('<div class="dual">', '<div class="dual" style="min-width:110px">')}</td>
             <td class="num">${round(p.recommended, 1)}%</td>
+            <td class="num">${round(p.bestseller, 1)}%</td>
             <td class="num">${p.opportunityScore}/100</td>
           </tr>`).join('')}</tbody>
         </table></div>

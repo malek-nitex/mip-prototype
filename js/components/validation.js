@@ -84,7 +84,7 @@ export function validationSteps(p, kind = 'bs') {
 
   const bsCol = { title: 'Bestseller Score', score: p.bestseller, tag: isBs ? 'SELECTED' : 'CONTEXT', signals: p.signals.bestseller, accent: 'bs' };
   const recCol = { title: 'Recommended Score', score: p.recommended, tag: isBs ? 'CONTEXT' : 'SELECTED', signals: p.signals.recommended, accent: 'rec' };
-  const cols = isBs ? [bsCol, recCol] : [recCol, bsCol];
+  const cols = [recCol, bsCol];
 
   const rows = events.map((ev) => {
     const r = timelineRow(ev);
@@ -122,13 +122,13 @@ export function openValidation(p, kind = 'bs') {
   openDrawer(`
     ${drawerHead(esc(p.name), `${esc(p.brand)} / ${esc(p.segment)} / ${kind === 'bs' ? 'Bestseller' : 'Recommended'} / ID ${esc(p.id)}`, `
       <div class="seg seg--sm" data-vkind>
-        <button class="${kind === 'bs' ? 'is-on' : ''}" data-vk="bs">Bestseller</button>
         <button class="${kind === 'rec' ? 'is-on' : ''}" data-vk="rec">Recommended</button>
+        <button class="${kind === 'bs' ? 'is-on' : ''}" data-vk="bs">Bestseller</button>
       </div>`)}
     <div class="drawer__sec">
       <div class="row" style="gap:8px;flex-wrap:wrap">
-        <span class="chip chip--bs">Bestseller ${round(p.bestseller, 1)}%</span>
         <span class="chip chip--rec">Recommended ${round(p.recommended, 1)}%</span>
+        <span class="chip chip--bs">Bestseller ${round(p.bestseller, 1)}%</span>
         <span class="tag tag--demo">Demo data</span>
       </div>
     </div>

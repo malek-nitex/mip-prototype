@@ -85,13 +85,13 @@ export function view() {
         <div class="flowstrip">
           <span class="n">Market</span><i>→</i><span class="n">Signals</span><i>→</i><span class="n">Trends</span><i>→</i>
           <span class="n">Forecast</span><i>→</i><span class="n">Products</span><i>→</i>
-          <span class="n hi">Bestseller</span><span class="n hi2">Recommended</span><i>→</i>
+          <span class="n hi2">Recommended</span><span class="n hi">Bestseller</span><i>→</i>
           <span class="n">Evidence</span><i>→</i><span class="n">Opportunity</span><i>→</i><span class="n">Decision</span>
         </div>
         <div class="mt-md">${steps([
           'Find what is <b>moving</b> in Trends, and where it is heading in Forecast.',
           'Open <b>Products</b> to see which items carry those attributes.',
-          `Read the two scores: <b class="bsc">Bestseller ${avgBs}%</b> tells you what is selling, <b class="recc">Recommended ${avgRec}%</b> tells you what to back next.`,
+          `Read the two scores: <b class="recc">Recommended ${avgRec}%</b> tells you what to back next, <b class="bsc">Bestseller ${avgBs}%</b> tells you what is selling.`,
           'Click <b>See the evidence</b> on any score to trace it back to raw observations.',
           'Turn the gap into an action in <b>Opportunities</b>.',
         ])}</div>
@@ -104,8 +104,8 @@ export function view() {
     ${kpi('Market trend score', marketScore, { sub: `${delta(market.growth)} over 12 weeks`, spark: market.history.map((h) => h.value), color: 'var(--bs)', helpKey: 'trendScore' })}
     ${kpi('Trends growing', trends.filter((t) => t.growth > 10).length, { sub: `of ${trends.length} tracked`, spark: rising[0].history.map((h) => h.value), color: 'var(--up)' })}
     ${kpi('Trends declining', trends.filter((t) => t.growth < 0).length, { sub: 'review your exposure', spark: declining[0] ? declining[0].history.map((h) => h.value) : [1, 2], color: 'var(--down)' })}
-    ${kpi('Avg Bestseller Score', avgBs, { suffix: '%', sub: 'how much is selling now', spark: traj.bs, color: 'var(--bs)', helpKey: 'bestseller' })}
     ${kpi('Avg Recommended Score', avgRec, { suffix: '%', sub: 'how much is worth backing', spark: traj.rec, color: 'var(--rec)', helpKey: 'recommended' })}
+    ${kpi('Avg Bestseller Score', avgBs, { suffix: '%', sub: 'how much is selling now', spark: traj.bs, color: 'var(--bs)', helpKey: 'bestseller' })}
   </div>
 
   <div class="grid mt-md" style="grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start">
@@ -152,13 +152,13 @@ export function view() {
   </section>
 
   <section class="sec">
-    ${sectionHead('Products on the move', 'Two scores, kept separate. Bestseller tells you what is selling now; Recommended tells you what is worth backing next.', `<a class="btn btn--sm" href="#/products">All product scores</a>`)}
+    ${sectionHead('Products on the move', 'Two scores, kept separate. Recommended tells you what is worth backing next; Bestseller tells you what is selling now.', `<a class="btn btn--sm" href="#/products">All product scores</a>`)}
     <div class="grid g3">
       ${panel({ title: 'Selling more than last week', sub: 'Biggest Bestseller Score gains', helpKey: 'bestseller', body: `<div class="movers">${moversUp.map((p, i) => productMini(p, { rank: i + 1 })).join('')}</div>` })}
       ${panel({ title: 'Losing their case', sub: 'Biggest Recommended Score falls', helpKey: 'recommended', body: `<div class="movers">${moversDown.map((p, i) => productMini(p, { rank: i + 1 })).join('')}</div>` })}
       ${panel({
         title: 'Worth a closer look',
-        sub: 'High Bestseller, lower Recommended — and why',
+        sub: 'Lower Recommended, higher Bestseller — and why',
         helpKey: 'whyTwoScores',
         body: hero ? `
           <div class="row" style="gap:14px;align-items:flex-start">
@@ -170,8 +170,8 @@ export function view() {
             </div>
           </div>
           <div class="scorepair mt-sm">
-            <div class="scorebox scorebox--bs"><div class="scorebox__label">Bestseller</div><div class="scorebox__value">${round(hero.bestseller, 0)}<span>%</span></div></div>
             <div class="scorebox scorebox--rec"><div class="scorebox__label">Recommended</div><div class="scorebox__value">${round(hero.recommended, 0)}<span>%</span></div></div>
+            <div class="scorebox scorebox--bs"><div class="scorebox__label">Bestseller</div><div class="scorebox__value">${round(hero.bestseller, 0)}<span>%</span></div></div>
           </div>
           <p class="small muted mt-sm">It is selling well — restocked often and its colours keep being refreshed. But the market is already crowded with this combination, which holds the recommendation back.</p>
           <div class="row gap-xs mt-sm"><button class="btn btn--sm" data-validate="${hero.id}" data-kind="bs">See the evidence</button>${arrowLink('Open product', `#/products/${hero.id}`)}</div>` : '',

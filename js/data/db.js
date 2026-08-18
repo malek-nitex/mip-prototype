@@ -177,8 +177,8 @@ function buildInsights() {
   }));
   const productCard = {
     kind: 'product',
-    title: 'Strong replenishment and colour renewal are supporting a Bestseller Score.',
-    body: `${heroProduct.name} (${heroProduct.brand}) holds a Bestseller Score of ${Math.round(heroProduct.bestseller)}% while its Recommended Score sits at ${Math.round(heroProduct.recommended)}% — the gap is driven by a Competition Gap score of ${heroProduct.values.competitionGap}/100.`,
+    title: 'Strong replenishment and colour renewal support the product scores.',
+    body: `${heroProduct.name} (${heroProduct.brand}) has a Recommended Score of ${Math.round(heroProduct.recommended)}% and a Bestseller Score of ${Math.round(heroProduct.bestseller)}% — the gap is driven by a Competition Gap score of ${heroProduct.values.competitionGap}/100.`,
     links: [{ label: 'Open product', href: `#/products/${heroProduct.id}` }],
     productId: heroProduct.id,
   };
@@ -232,7 +232,7 @@ const alerts = (() => {
 /* ---------------- reports ---------------- */
 const reports = [
   { id: 'rp-trend-aw26', type: 'Trend', title: 'AW26 Trend Radar — Womenswear', desc: 'Lifecycle placement, forecast horizon and confidence for the 24 fastest-moving womenswear trends.', owner: 'Trend Team', updated: iso(addDays(TODAY, -2)), pages: 18 },
-  { id: 'rp-score-week', type: 'Product Score', title: 'Weekly Product Score Digest', desc: 'Bestseller and Recommended Score movements, with contribution deltas per signal.', owner: 'Merch Intelligence', updated: iso(addDays(TODAY, -1)), pages: 12 },
+  { id: 'rp-score-week', type: 'Product Score', title: 'Weekly Product Score Digest', desc: 'Recommended and Bestseller Score movements, with contribution deltas per signal.', owner: 'Merch Intelligence', updated: iso(addDays(TODAY, -1)), pages: 12 },
   { id: 'rp-brand-vs', type: 'Brand', title: 'Brand vs Market — Premium Tier', desc: 'Trend adoption, colour adoption and price index versus the market baseline.', owner: 'Competitive Intel', updated: iso(addDays(TODAY, -5)), pages: 22 },
   { id: 'rp-market-eu', type: 'Market', title: 'Europe Market Signals', desc: 'Category, colour and silhouette movement across UK, DE, FR and ES.', owner: 'Market Team', updated: iso(addDays(TODAY, -3)), pages: 26 },
   { id: 'rp-forecast-12', type: 'Forecast', title: '12-Week Forecast Pack', desc: 'Forecast trajectories with confidence bands for all Growing and Peak trends.', owner: 'Data Science', updated: iso(addDays(TODAY, -4)), pages: 31 },
@@ -291,6 +291,8 @@ export const DB = {
     const multiHas = (f2, val) => Array.isArray(f2) ? f2.includes(val) : (f2 && f2 !== 'all' && f2 === val);
     const multiOn = (f2) => Array.isArray(f2) ? f2.length > 0 : (f2 && f2 !== 'all');
     if (multiOn(f.silhouette)) out = out.filter((p) => multiHas(f.silhouette, p.silhouette));
+    if (multiOn(f.material)) out = out.filter((p) => multiHas(f.material, p.material));
+    if (multiOn(f.patternType)) out = out.filter((p) => multiHas(f.patternType, p.pattern));
     if (multiOn(f.color)) out = out.filter((p) => p.colors.some((c) => multiHas(f.color, c.name)));
     if (multiOn(f.graphic)) out = out.filter((p) => multiHas(f.graphic, p.pattern));
     if (multiOn(f.detail)) out = out.filter((p) => multiHas(f.detail, p.detail));
@@ -339,7 +341,7 @@ export const DB = {
     };
     const res = [];
     trends.forEach((t) => { const sc = score(`${t.name} ${t.type} ${t.lifecycle} ${t.forecast}`); if (sc) res.push({ type: 'Trend', id: t.id, title: t.name, sub: `${t.type} · ${t.lifecycle} · score ${t.score}`, href: `#/trends/${t.id}`, sc: sc + t.score / 100 }); });
-    products.forEach((p) => { const sc = score(`${p.name} ${p.brand} ${p.category} ${p.silhouette} ${p.material} ${p.id}`); if (sc) res.push({ type: 'Product', id: p.id, title: p.name, sub: `${p.brand} · BS ${Math.round(p.bestseller)}% · REC ${Math.round(p.recommended)}%`, href: `#/products/${p.id}`, thumb: p.thumb, sc: sc + p.bestseller / 100 }); });
+    products.forEach((p) => { const sc = score(`${p.name} ${p.brand} ${p.category} ${p.silhouette} ${p.material} ${p.id}`); if (sc) res.push({ type: 'Product', id: p.id, title: p.name, sub: `${p.brand} · REC ${Math.round(p.recommended)}% · BS ${Math.round(p.bestseller)}%`, href: `#/products/${p.id}`, thumb: p.thumb, sc: sc + p.bestseller / 100 }); });
     brands.forEach((b) => { const sc = score(`${b.name} ${b.subBrands.join(' ')} brand`); if (sc) res.push({ type: 'Brand', id: b.id, title: b.name, sub: `${b.products} products · adoption ${b.trendAdoption}`, href: `#/brand-compare?target=${b.id}`, sc }); });
     markets.forEach((m) => { const sc = score(`${m.name} ${m.region} market country`); if (sc) res.push({ type: 'Market', id: m.id, title: m.name, sub: `Trend score ${m.trendScore} · ${m.growth > 0 ? '+' : ''}${m.growth}%`, href: `#/markets/${m.id}`, sc }); });
     opportunities.forEach((o) => { const sc = score(`${o.title} opportunity ${o.attrs.join(' ')}`); if (sc) res.push({ type: 'Opportunity', id: o.id, title: o.title, sub: `Score ${o.score}/100 · ${o.competition} competition`, href: `#/opportunities/${o.id}`, sc }); });

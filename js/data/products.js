@@ -50,7 +50,8 @@ function trendArrow(delta) {
 
 /* ---------- history walk ---------- */
 function buildHistory(r, target, product) {
-  const N = 8;
+  const N = 13;
+  const HISTORY_DAYS = 90;
   const snaps = [];
   const keys = Object.keys(target);
   let cur = {};
@@ -63,7 +64,7 @@ function buildHistory(r, target, product) {
 
   for (let i = 0; i < N; i++) {
     const t = i / (N - 1);
-    const date = iso(addDays(TODAY, -(N - 1 - i) * 3 - (i === N - 1 ? 0 : 0)));
+    const date = iso(addDays(TODAY, -Math.round((N - 1 - i) * HISTORY_DAYS / (N - 1))));
     const vals = {};
     keys.forEach((k) => {
       const base = cur[k] + (target[k] - cur[k]) * Math.pow(t, 1.1);
@@ -189,10 +190,11 @@ function makeProduct(seedIdx, brand, segment, category, trendIdx) {
   const currency = CUR[brand.id] || '€';
 
   /* ----- colour states ----- */
+  const bestSellingColor = randInt(rng(`color-bestseller|${id}`), 0, palette.length - 1);
   const colors = palette.map((c, i) => {
     const roll = r();
     const state = i === 0 ? 'existing' : roll > 0.86 ? 'new' : roll > 0.79 ? 'renewed' : roll > 0.74 ? 'removed' : 'existing';
-    return { ...c, state };
+    return { ...c, state, isBestSelling: i === bestSellingColor };
   });
   const newColors = colors.filter((c) => c.state === 'new').length;
   const removedColors = colors.filter((c) => c.state === 'removed').length;
@@ -231,7 +233,7 @@ function makeProduct(seedIdx, brand, segment, category, trendIdx) {
   const bestseller = weightedScore(BESTSELLER_SIGNALS, values);
   const recommended = weightedScore(RECOMMENDED_SIGNALS, values);
 
-  const seenFrom = iso(addDays(TODAY, -randInt(r, 18, 34)));
+  const seenFrom = iso(addDays(TODAY, -randInt(r, 90, 110)));
   const product = {
     id,
     sku: `${brand.id.slice(0, 3).toUpperCase()}-${randInt(r, 100000, 999999)}`,
@@ -355,6 +357,7 @@ export function buildProducts(trends) {
     hero.colors = heroColors.map((n, idx) => ({
       ...COLORS.find((c) => c.name === n),
       state: idx === 3 ? 'new' : idx === 4 ? 'renewed' : 'existing',
+      isBestSelling: idx === 0,
     }));
     hero.sizes = SIZE_SETS.alpha.map((label, idx) => ({
       label, core: idx > 0 && idx < 5,

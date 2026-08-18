@@ -5,12 +5,12 @@ import DB from '../data/db.js';
 import store from '../core/store.js';
 import { esc, sortBy } from '../core/util.js';
 import { pageHead, panel, delta, productCard, demoTag, emptyState, meter, help, note } from '../components/ui.js';
-import { CATEGORIES, SEGMENTS, SEASONS, MARKETS, SILHOUETTES, COLORS, PATTERNS, DETAILS } from '../data/taxonomy.js';
+import { CATEGORIES, SEGMENTS, SEASONS, MARKETS, SILHOUETTES, MATERIALS, COLORS, PATTERNS, DETAILS } from '../data/taxonomy.js';
 import { rng, randInt } from '../core/util.js';
 
 const SORTS = [
-  ['bestseller', 'Bestseller Score'],
   ['recommended', 'Recommended Score'],
+  ['bestseller', 'Bestseller Score'],
   ['opportunity', 'Opportunity Score'],
   ['movement', 'Biggest movers'],
   ['price', 'Price'],
@@ -18,7 +18,7 @@ const SORTS = [
 ];
 
 const STATUS_OPTS = [
-  ['all', 'Product Status'], ['bestseller', 'Bestsellers'], ['recommended', 'Recommended'], ['new', 'New in'], ['restocked', 'Restocked'],
+  ['all', 'Product Status'], ['recommended', 'Recommended'], ['bestseller', 'Bestsellers'], ['new', 'New in'], ['restocked', 'Restocked'],
 ];
 const WINDOWS = ['7d', '15d', '30d', 'Custom'];
 
@@ -38,6 +38,8 @@ function ddSelect(key, options, cur, defVal = 'all', swatch = '') {
 const MULTI_VALUES = {
     brandIds: () => DB.brands.map((b) => b.id),
     silhouette: () => SILHOUETTES.slice(),
+    material: () => MATERIALS.slice(),
+    patternType: () => PATTERNS.slice(),
     color: () => COLORS.map((c) => c.name),
     graphic: () => PATTERNS.slice(),
     detail: () => DETAILS.slice(),
@@ -47,7 +49,7 @@ function multiCount(key, pool, value) {
     if (key === 'brandIds') return pool.filter((p) => p.brandId === value).length;
     if (key === 'category') return pool.filter((p) => p.category === value).length;
     if (key === 'color') return pool.filter((p) => p.colors.some((c) => c.name === value)).length;
-    const field = key === 'graphic' ? 'pattern' : key;
+    const field = key === 'graphic' || key === 'patternType' ? 'pattern' : key;
     return pool.filter((p) => p[field] === value).length;
 }
 
@@ -148,6 +150,8 @@ function filterBar() {
       ${priceRangeFilter()}
       ${ddSelect('season', seasonOpts, s.season)}
       ${multiSelect('silhouette', 'Silhouette', attrPool)}
+      ${multiSelect('material', 'Material', attrPool)}
+      ${multiSelect('patternType', 'Pattern Type', attrPool)}
       ${multiSelect('color', 'Color', attrPool)}
       ${multiSelect('graphic', 'Graphic', attrPool)}
       ${multiSelect('detail', 'Details', attrPool)}
@@ -174,6 +178,7 @@ function filterBar() {
 function topAttributes(pool) {
   const dims = [
     { key: 'silhouette', get: (p) => [p.silhouette] },
+    { key: 'material', get: (p) => [p.material] },
     { key: 'color', get: (p) => p.colors.map((c) => c.name) },
     { key: 'graphic', get: (p) => [p.pattern] },
     { key: 'detail', get: (p) => [p.detail] },
@@ -190,7 +195,7 @@ function topAttributes(pool) {
   items = sortBy(items, (x) => x.count).slice(0, 8);
   const s = store.get();
   const isOn = (key, value) => Array.isArray(s[key]) && s[key].includes(value);
-  const anyOn = ['silhouette', 'color', 'graphic', 'detail'].some((k) => Array.isArray(s[k]) && s[k].length);
+  const anyOn = ['silhouette', 'material', 'color', 'graphic', 'detail'].some((k) => Array.isArray(s[k]) && s[k].length);
 
   return `<div class="topattrs">
     <div class="topattrs__head">

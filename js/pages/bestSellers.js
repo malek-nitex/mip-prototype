@@ -1,7 +1,7 @@
 /* =============================================================
    pages/bestSellers.js — Best Sellers
    Products per brand, filtered by brand, market segment, score type
-   and Bestseller / Recommended score thresholds.
+   and Recommended / Bestseller score thresholds.
    ============================================================= */
 import DB from '../data/db.js';
 import store from '../core/store.js';
@@ -10,8 +10,8 @@ import { productCard, pageHead, demoTag, emptyState, help } from '../components/
 import { SEGMENTS } from '../data/taxonomy.js';
 
 const RANK_BY = [
-  ['bestseller', 'Bestseller Score'],
   ['recommended', 'Recommended Score'],
+  ['bestseller', 'Bestseller Score'],
 ];
 const RESULT_LIMITS = [[5, 'Top 5'], [10, 'Top 10'], [20, 'Top 20'], [30, 'Top 30'], [40, 'Top 40'], [50, 'Top 50']];
 
@@ -47,8 +47,8 @@ function filterBar() {
       </select>
     </div>
     ${ddField('Show', 'bsLimit', RESULT_LIMITS, s.bsLimit)}
-    ${thresholdField('Bestseller score ≥', 'bsMinBs', s.bsMinBs)}
     ${thresholdField('Recommended score ≥', 'bsMinRec', s.bsMinRec)}
+    ${thresholdField('Bestseller score ≥', 'bsMinBs', s.bsMinBs)}
     <div class="field field--auto bs-actions">
       <button class="btn btn--sm btn--primary bs-search" type="button" data-bs-search>Search</button>
       <button class="btn btn--sm bs-clear" type="button" data-bs-clear>Clear</button>

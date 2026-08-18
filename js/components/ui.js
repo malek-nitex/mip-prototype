@@ -116,20 +116,8 @@ export function scoreBox(kind, value, { meta = '', decimals = 0, says = false } 
 /** The two scores, always side by side and never merged. */
 export function scorePair(product, { decimals = 0, meta = true, says = true } = {}) {
   return `<div class="scorepair">
-    ${scoreBox('bs', product.bestseller, { decimals, says, meta: meta ? `${delta(product.deltaBs, { unit: ' pts' })}<span class="muted-2">since ${fmtDateShort(product.history[0].date)}</span>` : '' })}
     ${scoreBox('rec', product.recommended, { decimals, says, meta: meta ? `${delta(product.deltaRec, { unit: ' pts' })}<span class="muted-2">since ${fmtDateShort(product.history[0].date)}</span>` : '' })}
-  </div>`;
-}
-
-/** compact dual score for tables */
-export function dualScore(p) {
-  return `<div class="dual">
-    <div class="dual__row dual__row--bs">
-      <span class="dual__key">Best</span>${meter(p.bestseller, 'meter--bs')}<span class="dual__num">${round(p.bestseller, 1)}%</span>
-    </div>
-    <div class="dual__row dual__row--rec">
-      <span class="dual__key">Rec</span>${meter(p.recommended, 'meter--rec')}<span class="dual__num">${round(p.recommended, 1)}%</span>
-    </div>
+    ${scoreBox('bs', product.bestseller, { decimals, says, meta: meta ? `${delta(product.deltaBs, { unit: ' pts' })}<span class="muted-2">since ${fmtDateShort(product.history[0].date)}</span>` : '' })}
   </div>`;
 }
 
@@ -225,8 +213,8 @@ export function productCard(p, rank, from = '', opts = {}) {
       <a class="pcard__name" href="${href}">${esc(p.name)}</a>
       <div class="pcard__price">${p.currency}${fmtNum(p.price, 2)}</div>
       ${opts.scores ? `<div class="pcard__scores">
-        <div class="pcard__score pcard__score--bs"><span>Bestseller</span><b>${round(p.bestseller, 1)}%</b></div>
         <div class="pcard__score pcard__score--rec"><span>Recommended</span><b>${round(p.recommended, 1)}%</b></div>
+        <div class="pcard__score pcard__score--bs"><span>Bestseller</span><b>${round(p.bestseller, 1)}%</b></div>
       </div>` : ''}
       <div class="pcard__tags">
         <span class="ptag ptag--signal" title="Restock events seen in the observation window">
@@ -342,9 +330,9 @@ export function drawerHead(title, sub, actions = '') {
 /* ---------------- score history helpers ---------------- */
 export function scoreHistoryChart(p, { h = 230 } = {}) {
   return multiLine([
-    { name: 'Bestseller', color: 'var(--bs)', points: p.history.map((s) => ({ label: fmtDateShort(s.date), value: s.bs })) },
     { name: 'Recommended', color: 'var(--rec)', points: p.history.map((s) => ({ label: fmtDateShort(s.date), value: s.rec })) },
-  ], { h, unit: '%' });
+    { name: 'Bestseller', color: 'var(--bs)', points: p.history.map((s) => ({ label: fmtDateShort(s.date), value: s.bs })) },
+  ], { h, unit: '%', yMin: 0, yMax: 100 });
 }
 
 export function emptyState(title, msg, action = '') {

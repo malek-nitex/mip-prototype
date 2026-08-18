@@ -60,7 +60,7 @@ export const validation = {
           <td class="xsmall">${fmtDate(p.scoreDate)}</td>
           <td class="xsmall muted">${daysBetween(p.seenFrom, p.seenTo)} days</td>
           <td class="num">${p.rows}</td><td class="num muted">${p.sources}</td><td class="num muted">${p.history.length}</td>
-          <td><span class="chip chip--bs">${round(p.bestseller, 0)}%</span> <span class="chip chip--rec">${round(p.recommended, 0)}%</span></td>
+          <td><span class="chip chip--rec">${round(p.recommended, 0)}%</span> <span class="chip chip--bs">${round(p.bestseller, 0)}%</span></td>
           <td><button class="btn btn--sm" data-validate="${p.id}" data-kind="bs">Why?</button></td>
         </tr>`).join('')}</tbody>
       </table></div></div>
@@ -267,7 +267,7 @@ export const admin = {
       ${panel({
         title: 'Workspace settings',
         body: `
-          <div class="settingrow"><div><b class="small">Show both scores everywhere</b><p>Bestseller and Recommended Scores are never merged into a single number.</p></div>
+          <div class="settingrow"><div><b class="small">Show both scores everywhere</b><p>Recommended and Bestseller Scores are never merged into a single number.</p></div>
             <label class="switch"><input type="checkbox" checked disabled><i></i></label></div>
           <div class="settingrow"><div><b class="small">Flag low-evidence scores</b><p>Warn when fewer than 8 raw rows support a score.</p></div>
             <label class="switch"><input type="checkbox" checked><i></i></label></div>

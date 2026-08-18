@@ -30,12 +30,12 @@
   --plum: #9810fa;
   --clay: #a35c40;
 
-  --bs: #a2761a;
-  --bs-dim: rgba(162, 118, 26, 0.09);
-  --bs-line: rgba(162, 118, 26, 0.30);
-  --rec: #2f6f9e;
-  --rec-dim: rgba(47, 111, 158, 0.09);
-  --rec-line: rgba(47, 111, 158, 0.30);
+  --bs: #c98500;
+  --bs-dim: rgba(201, 133, 0, 0.10);
+  --bs-line: rgba(201, 133, 0, 0.38);
+  --rec: #007fa8;
+  --rec-dim: rgba(0, 127, 168, 0.10);
+  --rec-line: rgba(0, 127, 168, 0.38);
   --opp: #008236;
   --opp-dim: rgba(0, 130, 54, 0.09);
 
