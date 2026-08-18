@@ -31,7 +31,7 @@ const NOUN_FABRIC = [
 ];
 const CUR = { mands: '£', zalando: '€', lefties: '€', pullbear: '€', cos: '€', arket: '€', massimo: '€', uniqlo: '£' };
 const SIZE_SET_FOR = (cat, seg) =>
-  seg === 'kidswear' ? SIZE_SETS.kids
+  ['kidswear', 'girls', 'boys', 'baby'].includes(seg) ? SIZE_SETS.kids
     : ['denim', 'trousers'].includes(cat) ? SIZE_SETS.waist
       : ['dresses', 'skirts'].includes(cat) ? SIZE_SETS.numeric : SIZE_SETS.alpha;
 
@@ -169,7 +169,9 @@ function makeProduct(seedIdx, brand, segment, category, trendIdx) {
   const isMarketplace = brand.kind === 'Marketplace';
   const palette = pickN(r, COLORS, randInt(r, 3, 6));
   const primary = palette[0];
-  const genderTag = segment.id === 'kidswear' ? 'KIDS' : segment.id === 'womenswear' ? 'WOMEN' : r() > 0.85 ? 'UNISEX' : 'MEN';
+  const genderTag = ['kidswear', 'girls', 'boys', 'baby'].includes(segment.id)
+    ? segment.gender.toUpperCase()
+    : segment.id === 'womenswear' ? 'WOMEN' : r() > 0.85 ? 'UNISEX' : 'MEN';
 
   const fitMatch = noun.match(FIT_PREFIX);
   const nounBase = fitMatch ? noun.slice(fitMatch[0].length) : noun;
@@ -307,7 +309,7 @@ export function buildProducts(trends) {
   BRANDS.forEach((brand) => {
     SEGMENTS.forEach((segment) => {
       const cats = CATEGORIES.filter((c) => c.segments.includes(segment.id));
-      const n = segment.id === 'kidswear' ? 3 : 6;
+      const n = ['kidswear', 'girls', 'boys', 'baby'].includes(segment.id) ? 3 : 6;
       cats.forEach((category) => {
         for (let k = 0; k < n; k++) list.push(makeProduct(i++, brand, segment, category, trendIdx));
       });

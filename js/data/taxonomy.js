@@ -7,6 +7,9 @@ export const SEGMENTS = [
   { id: 'menswear', name: 'Menswear', gender: 'Men' },
   { id: 'womenswear', name: 'Womenswear', gender: 'Women' },
   { id: 'kidswear', name: 'Kidswear', gender: 'Kids' },
+  { id: 'girls', name: 'Girls', gender: 'Girls' },
+  { id: 'boys', name: 'Boys', gender: 'Boys' },
+  { id: 'baby', name: 'Baby', gender: 'Baby' },
 ];
 
 export const BRANDS = [
@@ -22,15 +25,15 @@ export const BRANDS = [
 
 export const CATEGORIES = [
   { id: 'shirts', name: 'Shirts', segments: ['menswear', 'womenswear'] },
-  { id: 'tshirts', name: 'T-Shirts', segments: ['menswear', 'womenswear', 'kidswear'] },
+  { id: 'tshirts', name: 'T-Shirts', segments: ['menswear', 'womenswear', 'kidswear', 'girls', 'boys', 'baby'] },
   { id: 'knitwear', name: 'Knitwear', segments: ['menswear', 'womenswear'] },
   { id: 'tailoring', name: 'Tailoring', segments: ['menswear', 'womenswear'] },
-  { id: 'outerwear', name: 'Outerwear', segments: ['menswear', 'womenswear', 'kidswear'] },
-  { id: 'denim', name: 'Denim', segments: ['menswear', 'womenswear', 'kidswear'] },
+  { id: 'outerwear', name: 'Outerwear', segments: ['menswear', 'womenswear', 'kidswear', 'girls', 'boys', 'baby'] },
+  { id: 'denim', name: 'Denim', segments: ['menswear', 'womenswear', 'kidswear', 'girls', 'boys'] },
   { id: 'trousers', name: 'Trousers', segments: ['menswear', 'womenswear'] },
   { id: 'dresses', name: 'Dresses', segments: ['womenswear'] },
   { id: 'skirts', name: 'Skirts', segments: ['womenswear'] },
-  { id: 'sets', name: 'Co-ords & Sets', segments: ['womenswear', 'kidswear'] },
+  { id: 'sets', name: 'Co-ords & Sets', segments: ['womenswear', 'kidswear', 'girls', 'boys', 'baby'] },
 ];
 
 export const SILHOUETTES = [

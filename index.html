@@ -6,11 +6,11 @@
 <title>MIP — Market Intelligence Platform</title>
 <meta name="description" content="MIP — fashion market intelligence, forecasting, product scoring and decision support. Prototype with demo data." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0c0e'/%3E%3Ctext x='16' y='22' font-family='Georgia' font-size='16' fill='%23c9a227' text-anchor='middle'%3EM%3C/text%3E%3C/svg%3E" />
-<link rel="stylesheet" href="css/tokens.css?v=21" />
-<link rel="stylesheet" href="css/base.css?v=21" />
-<link rel="stylesheet" href="css/layout.css?v=21" />
-<link rel="stylesheet" href="css/components.css?v=21" />
-<link rel="stylesheet" href="css/pages.css?v=21" />
+<link rel="stylesheet" href="css/tokens.css?v=22" />
+<link rel="stylesheet" href="css/base.css?v=22" />
+<link rel="stylesheet" href="css/layout.css?v=22" />
+<link rel="stylesheet" href="css/components.css?v=22" />
+<link rel="stylesheet" href="css/pages.css?v=22" />
 </head>
 <body>
 <div class="app" id="app">
@@ -33,7 +33,13 @@
 
     <div class="sidebar__foot">
       <div class="userchip">
-        <span class="avatar">AL</span>
+        <span class="avatar" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="10" cy="8" r="3"></circle>
+            <path d="M4.5 19c.8-3.1 2.8-4.7 5.5-4.7s4.7 1.6 5.5 4.7"></path>
+            <path d="M18 8v5M15.5 10.5h5"></path>
+          </svg>
+        </span>
         <div>
           <strong>A. Lindqvist</strong>
           <small>Merch Intelligence</small>
@@ -45,11 +51,6 @@
   <!-- ============ MAIN ============ -->
   <div class="main">
     <main class="view" id="view" tabindex="-1"></main>
-
-    <footer class="appfoot">
-      <span>MIP · v0.9</span>
-      <span id="footMeta"></span>
-    </footer>
   </div>
 </div>
 
@@ -80,13 +81,9 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script type="module" src="js/app.js?v=21"></script>
+<script type="module" src="js/app.js?v=22"></script>
 </body>
 </html>
-
-
-
-
 
 
 

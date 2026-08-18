@@ -72,13 +72,14 @@
   --f-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, Consolas, "Liberation Mono", monospace;
 
   --sidebar-w: 260px;
-  --sidebar-w-collapsed: 68px;
+  --sidebar-w-collapsed: 84px;
   --topbar-h: 62px;
   --page-max: 1840px;
   --gutter: 32px;
+  --shell-gutter: 28px;
 
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   --dur: 150ms;
 }
 
-@media (max-width: 1200px) { :root { --gutter: 22px; } }
+@media (max-width: 1200px) { :root { --gutter: 22px; --shell-gutter: 20px; } }

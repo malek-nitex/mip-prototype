@@ -1,120 +1,126 @@
 /* =============================================================
-   components/validation.js — "here is the score, and here is
-   why you can trust it" journey (drawer + inline block)
+   components/validation.js — "Signal evidence" readout.
+   A plain-language, scannable explanation of where a score comes
+   from: a buyer readout, the weighted score contribution, and a
+   history of the signals we observed.
    ============================================================= */
-import { esc, round, fmtDate, fmtDateShort, daysBetween } from '../core/util.js';
-import { drawerHead, openDrawer, trustStrip, meter, delta } from './ui.js';
-import { multiLine } from './charts.js';
+import { esc, round, fmtDate, fmtDateShort } from '../core/util.js';
+import { drawerHead, openDrawer } from './ui.js';
 
-function formulaBlock(signals, score, color) {
-  return `<div class="formula">
-    ${signals.map((s) => `<div><span class="v">${String(s.score).padStart(3, ' ')}</span><span class="op"> × </span><span class="w">${s.weight.toFixed(2)}</span><span class="op"> = </span>${s.contribution.toFixed(1)}<span class="op">  ${esc(s.label)}</span></div>`).join('')}
-    <div style="border-top:1px solid var(--line-2);margin-top:8px;padding-top:8px">
-      <span class="op">total = </span><span class="res" style="color:${color}">${round(score, 1)}</span><span class="op"> out of 100</span>
+/* ---- one score-contribution column ---- */
+function contribCol({ title, score, tag, signals, accent }) {
+  return `<div class="ev-contrib__col ev-contrib__col--${accent}">
+    <div class="ev-contrib__head">
+      <div>
+        <div class="ev-card__label">${esc(title)}</div>
+        <div class="ev-contrib__score">${round(score, 1)}<span>%</span></div>
+      </div>
+      <span class="ev-tag ev-tag--${tag === 'SELECTED' ? 'sel' : 'ctx'}">${tag}</span>
+    </div>
+    <div class="ev-contrib__lines">
+      ${signals.map((s) => `<div class="ev-line">
+        <div class="ev-line__name">${esc(s.label)}</div>
+        <div class="ev-line__points"><b>${Number(s.score).toFixed(1)}</b> <span>/ 100</span></div>
+        <p class="ev-line__note">${esc(s.note)}</p>
+      </div>`).join('')}
     </div>
   </div>`;
 }
 
-function rawTable(rows, limit = 14) {
-  return `<div style="border:1px solid var(--line);border-radius:7px;overflow:auto;max-height:330px">
-    <table class="rawtbl">
-      <thead><tr><th>When</th><th>Source</th><th>What changed</th><th>From</th><th>To</th><th>Conf.</th></tr></thead>
-      <tbody>${rows.slice(0, limit).map((r) => `<tr>
-        <td>${esc(r.ts.slice(0, 10))}</td><td>${esc(r.source)}</td><td>${esc(r.field)}</td>
-        <td class="muted">${esc(r.from)}</td><td>${esc(r.to)}</td><td>${r.confidence}%</td>
-      </tr>`).join('')}</tbody>
-    </table>
-  </div>`;
+/* ---- turn a raw timeline event into a compact signal-timeline row ---- */
+function timelineRow(ev) {
+  const t = ev.text;
+  const count = Number(t.match(/^(\d+)/)?.[1]) || 0;
+  if (/new colourway/i.test(t)) {
+    return { signal: 'New colour', detail: t, count: `${count} colour${count === 1 ? '' : 's'}` };
+  }
+  if (/colourway removed/i.test(t)) {
+    return { signal: 'Colour removed', detail: t, count: `${count} colour${count === 1 ? '' : 's'}` };
+  }
+  if (/restocked|newly available/i.test(t)) {
+    return { signal: 'Restock', detail: t, count: `${count} size${count === 1 ? '' : 's'}` };
+  }
+  if (/sold out/i.test(t)) {
+    return { signal: 'Stockout', detail: t, count: `${count} size${count === 1 ? '' : 's'}` };
+  }
+  if (/discount depth (increased|reduced)/i.test(t)) {
+    return { signal: 'Markdown', detail: t, count: 'Price signal' };
+  }
+  if (/price moved/i.test(t)) {
+    return { signal: 'Price change', detail: t, count: 'Price signal' };
+  }
+  return null;
 }
 
 export function validationSteps(p, kind = 'bs') {
   const isBs = kind === 'bs';
-  const signals = isBs ? p.signals.bestseller : p.signals.recommended;
   const score = isBs ? p.bestseller : p.recommended;
-  const color = isBs ? 'var(--bs)' : 'var(--rec)';
-  const label = isBs ? 'Bestseller Score' : 'Recommended Score';
+  const scoreLabel = isBs ? 'Bestseller Score' : 'Recommended Score';
 
-  const steps = [
-    {
-      title: `The score: ${round(score, 1)}%`,
-      desc: `Worked out on ${fmtDate(p.scoreDate)} from ${signals.length} signals we observed between ${fmtDate(p.seenFrom)} and ${fmtDate(p.seenTo)}.`,
-      body: `<div class="scorepair" style="grid-template-columns:1fr">
-        <div class="scorebox ${isBs ? 'scorebox--bs' : 'scorebox--rec'}">
-          <div class="scorebox__label">${label}</div>
-          <div class="scorebox__value">${round(score, 1)}<span>%</span></div>
-          <div class="scorebox__meta">${delta(isBs ? p.deltaBs : p.deltaRec, { unit: ' pts' })}<span class="muted-2">since ${fmtDateShort(p.history[0].date)}</span></div>
-        </div></div>`,
-    },
-    {
-      title: 'What went into it',
-      desc: 'Each signal is scored out of 100, then counted by how much it matters. Add those up and you get the score — nothing else is involved.',
-      body: `<div style="border:1px solid var(--line);border-radius:7px;overflow:hidden">
-        <table class="rawtbl">
-          <thead><tr><th>Signal</th><th>Score</th><th>Counts for</th><th>Adds</th></tr></thead>
-          <tbody>${signals.map((s) => `<tr>
-            <td style="font-family:var(--f-sans);font-size:12.5px">${esc(s.label)}</td>
-            <td>${s.score} / 100</td><td>${Math.round(s.weight * 100)}%</td><td>${s.contribution.toFixed(1)}</td>
-          </tr>`).join('')}</tbody>
-        </table></div>
-        <div class="mt-sm">${formulaBlock(signals, score, color)}</div>`,
-    },
-    {
-      title: 'The raw observations',
-      desc: `${p.rawSignals.length} individual things we recorded from ${p.sources} sources. These are the plain facts everything above is built from.`,
-      body: rawTable(p.rawSignals),
-    },
-    {
-      title: 'Where it came from',
-      desc: `${p.brand}${p.subBrand ? ` · ${p.subBrand}` : ''} — ${p.name} (${p.id}). Here is why it counts as ${p.segment}.`,
-      body: `<div class="row" style="gap:14px;align-items:flex-start">
-        <img src="${p.thumb}" alt="" style="width:74px;border-radius:7px;border:1px solid var(--line)">
-        <div style="min-width:0">
-          <div class="small"><b>${esc(p.whyIncluded.rule)}</b></div>
-          <div class="xsmall muted mt-xs">Brand: ${esc(p.whyIncluded.brandMatch)} (${esc(p.whyIncluded.brandNote)})</div>
-          <div class="xsmall muted">Category: ${esc(p.whyIncluded.categoryMatch)}</div>
-          <div class="xsmall muted">Attributes: ${esc(p.whyIncluded.attributeMatch)}</div>
-          <div class="row gap-xs mt-sm">
-            <a class="btn btn--sm" href="#/products/${p.id}">Open product</a>
-            <a class="btn btn--sm" href="${p.url}" target="_blank" rel="noopener">Brand page ↗</a>
-          </div>
-        </div></div>`,
-    },
-    {
-      title: 'The same sum, every week',
-      desc: 'We re-run this calculation on every saved snapshot. A score is only trustworthy if its path is reproducible.',
-      body: `${multiLine([
-        { name: 'Bestseller', color: 'var(--bs)', points: p.history.map((s) => ({ label: fmtDateShort(s.date), value: s.bs })) },
-        { name: 'Recommended', color: 'var(--rec)', points: p.history.map((s) => ({ label: fmtDateShort(s.date), value: s.rec })) },
-      ], { h: 170, unit: '%' })}
-      <div class="mt-sm">${trustStrip(p)}</div>`,
-    },
-    {
-      title: 'What could be wrong',
-      desc: 'Reasons to treat this score with care.',
-      body: `<ul class="evidence">
-        <li><i>·</i><span>We have watched this for ${daysBetween(p.seenFrom, p.seenTo)} days. Shorter periods react faster but are noisier.</span></li>
-        <li><i>·</i><span>${p.rows} observations support it. Anything under 8 is flagged as thin evidence.</span></li>
-        <li><i>·</i><span>${signals.filter((s) => s.score < 35).length} signal(s) scored under 35 and are pulling this score down.</span></li>
-        <li><i>·</i><span>Everything here is synthetic demo data and must not be read as real market data.</span></li>
-      </ul>`,
-    },
-  ];
+  /* readout figures, all grounded in the product record */
+  const history = p.history || [];
+  const lastDate = history.length ? history[history.length - 1].date : p.scoreDate;
+  const events = (p.timeline || []).flatMap((t) => t.events.map((e) => ({ ...e, date: t.date })));
+  const restockCount = events.filter((e) => /restocked|newly available/i.test(e.text)).length;
+  const colorCount = events.filter((e) => /colourway/i.test(e.text)).length;
+  const markdownCount = events.filter((e) => /discount depth increased/i.test(e.text)).length;
 
-  return `<div class="journey">${steps.map((s, i) => `
-    <div class="jstep">
-      <div class="jstep__rail"><span class="jstep__num">${i + 1}</span>${i < steps.length - 1 ? '<span class="jstep__line"></span>' : ''}</div>
-      <div class="jstep__body">
-        <div class="jstep__title">${s.title}</div>
-        <div class="jstep__desc">${s.desc}</div>
-        <div class="mt-sm">${s.body}</div>
-      </div>
-    </div>`).join('')}</div>`;
+  const readout = `<div class="ev-summary">
+    <div class="ev-summary__facts">
+      <div><span>Selection</span><b>${isBs ? 'Bestseller' : 'Recommended'}</b></div>
+      <div><span>Signal window</span><b>${fmtDateShort(p.seenFrom)} – ${fmtDateShort(p.seenTo)}</b></div>
+      <div><span>${esc(scoreLabel)}</span><b class="ev-summary__score ev-summary__score--${isBs ? 'bs' : 'rec'}">${round(score, 1)}%</b></div>
+      <div><span>Latest price read</span><b>Listed · ${fmtDateShort(lastDate)}</b></div>
+    </div>
+    <p class="ev-summary__note">${isBs
+      ? 'Demand evidence is supported by the observed product signals below.'
+      : 'Recommendation evidence combines observed signals with market-fit context.'}</p>
+    <div class="ev-summary__signals">
+      <span><b>${restockCount}x</b> Replenishment</span>
+      <span><b>${colorCount}x</b> Colour movement</span>
+      <span><b>${markdownCount}x</b> Markdown event${markdownCount === 1 ? '' : 's'}</span>
+    </div>
+  </div>`;
+
+  const bsCol = { title: 'Bestseller Score', score: p.bestseller, tag: isBs ? 'SELECTED' : 'CONTEXT', signals: p.signals.bestseller, accent: 'bs' };
+  const recCol = { title: 'Recommended Score', score: p.recommended, tag: isBs ? 'CONTEXT' : 'SELECTED', signals: p.signals.recommended, accent: 'rec' };
+  const cols = isBs ? [bsCol, recCol] : [recCol, bsCol];
+
+  const rows = events.map((ev) => {
+    const r = timelineRow(ev);
+    return r ? { ...r, date: ev.date } : null;
+  }).filter(Boolean)
+    .sort((a, b) => (a.date < b.date ? -1 : 1))
+    .slice(0, 8);
+
+  return `<div class="ev">
+    <section class="ev-sec">
+      <div class="ev-sec__head"><span class="ev-sec__title">Buyer readout</span><span class="ev-sec__meta">${p.rawSignals.length} signals</span></div>
+      ${readout}
+    </section>
+
+    <section class="ev-sec">
+      <div class="ev-sec__head"><span class="ev-sec__title">Score contribution</span><span class="ev-sec__meta">Weighted points</span></div>
+      <div class="ev-contrib">${cols.map(contribCol).join('')}</div>
+    </section>
+
+    <section class="ev-sec">
+      <div class="ev-sec__head"><span class="ev-sec__title">Signal timeline</span><span class="ev-sec__meta">${fmtDateShort(p.seenFrom)} – ${fmtDateShort(p.seenTo)}</span></div>
+      ${rows.length ? `<div class="ev-timeline">
+        ${rows.map((r) => `<div class="ev-timeline__row">
+          <time>${esc(fmtDateShort(r.date))}</time>
+          <b>${esc(r.signal)}</b>
+          <span>${esc(r.detail)}</span>
+          <em>${esc(r.count)}</em>
+        </div>`).join('')}
+      </div>` : '<p class="small muted">No notable signal changes were recorded in this window.</p>'}
+    </section>
+  </div>`;
 }
 
 export function openValidation(p, kind = 'bs') {
-  const label = kind === 'bs' ? 'Bestseller Score' : 'Recommended Score';
   openDrawer(`
-    ${drawerHead(esc(p.name), `Where this score comes from`, `
+    ${drawerHead(esc(p.name), `${esc(p.brand)} / ${esc(p.segment)} / ${kind === 'bs' ? 'Bestseller' : 'Recommended'} / ID ${esc(p.id)}`, `
       <div class="seg seg--sm" data-vkind>
         <button class="${kind === 'bs' ? 'is-on' : ''}" data-vk="bs">Bestseller</button>
         <button class="${kind === 'rec' ? 'is-on' : ''}" data-vk="rec">Recommended</button>
@@ -123,10 +129,8 @@ export function openValidation(p, kind = 'bs') {
       <div class="row" style="gap:8px;flex-wrap:wrap">
         <span class="chip chip--bs">Bestseller ${round(p.bestseller, 1)}%</span>
         <span class="chip chip--rec">Recommended ${round(p.recommended, 1)}%</span>
-        <span class="chip">${esc(p.brand)}</span>
         <span class="tag tag--demo">Demo data</span>
       </div>
-      <p class="small muted mt-sm">Follow the ${label} from the final number all the way back to the raw observations. Every figure below can be reproduced from saved snapshots.</p>
     </div>
     <div class="drawer__sec" data-validation-body data-pid="${p.id}">${validationSteps(p, kind)}</div>
   `);

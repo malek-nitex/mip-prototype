@@ -13,12 +13,12 @@ import { openCollectionPicker, close as closeColPicker } from './components/coll
 import { GLOSSARY } from './components/glossary.js';
 
 import overview from './pages/overview.js';
-import products from './pages/products.js';
+import products, { renderFeed } from './pages/products.js';
 import productDetail from './pages/productDetail.js';
 import trends from './pages/trends.js';
 import forecast from './pages/forecast.js';
 import brandCompare from './pages/brandCompare.js';
-import bestSellers from './pages/bestSellers.js';
+import bestSellers, { renderBestSellers } from './pages/bestSellers.js';
 import collections from './pages/collections.js';
 import workspace from './pages/workspace.js';
 import markets from './pages/markets.js';
@@ -56,8 +56,8 @@ const NAV = [
       { href: '#/products', label: 'Product Feed', icon: 'products', count: () => DB.products.length },
       { href: '#/best-sellers', label: 'Best Sellers', icon: 'bestsellers' },
       { href: '#/brand-compare', label: 'Brand Comparison', icon: 'brands' },
-      { href: '#/workspace', label: 'My Workspace', icon: 'workspace' },
       { href: '#/collections', label: 'My Collections', icon: 'bookmark', count: () => (store.get('collections') || []).length || undefined },
+      { href: '#/workspace', label: 'My Workspace', icon: 'workspace' },
     ],
   },
 ];
@@ -149,7 +149,6 @@ onAfterRender((m) => {
     (parent ? `<a href="${parent[1]}">${esc(parent[0])}</a><span class="sep">/</span>` : '') +
     `<b>${esc(crumbTitle(m))}</b>`;
   document.title = `${crumbTitle(m)} · MIP`;
-  $('#footMeta').textContent = `Score date ${DB.products[0].scoreDate} · ${DB.products.length} products · ${DB.trends.length} trends · week ending ${fmtDate(TODAY)}`;
   buildMarketSwitch();
 });
 
@@ -160,9 +159,32 @@ function rerender() { buildNav(); render(); }
 
 document.addEventListener('click', (e) => {
   /* --- close an open multi-select dropdown when clicking outside any .msel --- */
-  if (store.get('openFilter') && !e.target.closest('.msel')) {
+  if (store.get('openFilter') && !e.target.closest('.msel, .pricefilter')) {
     store.set({ openFilter: null, filterSearch: '' }, { silent: true });
-    render();
+    if (!renderFeed('filters') && !renderBestSellers('bar')) render();
+    return;
+  }
+
+  /* --- Best Sellers: open / close the brand multi-select --- */
+  const bsBrandToggle = e.target.closest('[data-bs-brandtoggle]');
+  if (bsBrandToggle) {
+    const cur = store.get('openFilter');
+    store.set({ openFilter: cur === 'bsBrand' ? null : 'bsBrand' });
+    if (!renderBestSellers('bar')) render();
+    return;
+  }
+  /* --- Best Sellers: toggle a brand (or "All Brands") --- */
+  const bsBrandOpt = e.target.closest('[data-bs-brandopt]');
+  if (bsBrandOpt) {
+    const id = bsBrandOpt.dataset.bsBrandopt;
+    if (id === 'all') {
+      store.set({ bsBrand: [] });
+    } else {
+      const cur = store.get('bsBrand');
+      const arr = Array.isArray(cur) ? cur : [];
+      store.set({ bsBrand: arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id] });
+    }
+    if (!renderBestSellers('bar')) render();
     return;
   }
 
@@ -172,7 +194,29 @@ document.addEventListener('click', (e) => {
     const key = mselToggle.dataset.mselToggle;
     const cur = store.get('openFilter');
     store.set({ openFilter: cur === key ? null : key, filterSearch: '' });
-    render();
+    if (!renderFeed('filters')) render();
+    return;
+  }
+  const priceToggle = e.target.closest('[data-price-toggle]');
+  if (priceToggle) {
+    store.set({ openFilter: store.get('openFilter') === 'price' ? null : 'price', filterSearch: '' });
+    if (!renderFeed('filters')) render();
+    return;
+  }
+  if (e.target.closest('[data-price-reset]')) {
+    store.set({ minPrice: 0, maxPrice: 0, openFilter: null });
+    if (!renderFeed('all')) render();
+    return;
+  }
+  if (e.target.closest('[data-price-apply]')) {
+    const min = Number($('#priceMin')?.value || 0);
+    const max = Number($('#priceMax')?.value || 0);
+    if (min < 0 || max < 0 || (min && max && min > max)) {
+      toast('Invalid price range', 'Enter a minimum that is not greater than the maximum.', 'warn');
+      return;
+    }
+    store.set({ minPrice: min, maxPrice: max, openFilter: null });
+    if (!renderFeed('all')) render();
     return;
   }
   /* --- multi-select: toggle one value --- */
@@ -182,14 +226,32 @@ document.addEventListener('click', (e) => {
     const key = multiTog.dataset.multiToggle.slice(0, idx);
     const value = multiTog.dataset.multiToggle.slice(idx + 1);
     store.toggleMulti(key, value);
-    render();
+    if (key === 'category' && store.get('categoryView') === value) {
+      store.set({ categoryView: 'all' }, { silent: true });
+    }
+    if (!renderFeed('all')) render();
+    return;
+  }
+  if (e.target.closest('[data-category-select-all]')) {
+    const categories = DB.taxonomy.CATEGORIES
+      .filter((c) => c.segments.includes(store.get('segmentId')))
+      .map((c) => c.name);
+    store.set({ category: categories, categoryView: 'all' });
+    if (!renderFeed('all')) render();
     return;
   }
   /* --- multi-select: clear all values for one key --- */
   const multiClr = e.target.closest('[data-multi-clear]');
   if (multiClr) {
-    store.set({ [multiClr.dataset.multiClear]: [] });
-    render();
+    const key = multiClr.dataset.multiClear;
+    store.set({ [key]: [], ...(key === 'category' ? { categoryView: 'all' } : {}) });
+    if (!renderFeed('all')) render();
+    return;
+  }
+  const categoryView = e.target.closest('[data-category-view]');
+  if (categoryView) {
+    store.set({ categoryView: categoryView.dataset.categoryView });
+    if (!renderFeed('all')) render();
     return;
   }
 
@@ -198,10 +260,10 @@ document.addEventListener('click', (e) => {
   if (sb) {
     const { key, val } = sb.dataset;
     let value = val;
-    if (['minBs', 'minRec', 'maxPrice'].includes(key)) value = Number(val);
+    if (['minBs', 'minRec', 'minPrice', 'maxPrice'].includes(key)) value = Number(val);
     const patch = { [key]: value };
     if (key === 'scoreMode') patch.sort = val;
-    if (key === 'segmentId') patch.categoryId = 'all';
+    if (key === 'segmentId') { patch.category = []; patch.categoryView = 'all'; }
     store.set(patch);
     rerender();
     return;
@@ -229,27 +291,44 @@ document.addEventListener('click', (e) => {
   const clear = e.target.closest('[data-clear-filter]');
   if (clear) {
     const k = clear.dataset.clearFilter;
+    if (k === 'priceRange') {
+      store.set({ minPrice: 0, maxPrice: 0 });
+      if (!renderFeed('all')) render();
+      return;
+    }
     let v = clear.dataset.reset;
-    if (['minBs', 'minRec', 'maxPrice'].includes(k)) v = Number(v);
+    if (['minBs', 'minRec', 'minPrice', 'maxPrice'].includes(k)) v = Number(v);
     store.set({ [k]: v });
-    render();
+    if (!renderFeed('all')) render();
     return;
   }
   if (e.target.closest('[data-reset-filters]')) {
-    store.reset(['brandId', 'categoryId', 'season', 'core', 'q', 'minBs', 'minRec', 'maxPrice', 'sort', 'dir',
-      'productStatus', 'priceBand', 'silhouette', 'color', 'graphic', 'detail', 'marketId']);
-    render();
+    store.reset(['brandIds', 'category', 'categoryView', 'season', 'core', 'q', 'minBs', 'minRec', 'minPrice', 'maxPrice', 'sort', 'dir',
+      'productStatus', 'silhouette', 'color', 'graphic', 'detail', 'marketId']);
+    if (!renderFeed('all')) render();
     toast('Filters reset', 'Showing the default product feed');
     return;
   }
   if (e.target.closest('[data-clear-attrs]')) {
     store.reset(['silhouette', 'color', 'graphic', 'detail']);
-    render();
+    if (!renderFeed('all')) render();
+    return;
+  }
+  /* --- Best Sellers page: apply the chosen filters to the results --- */
+  if (e.target.closest('[data-bs-search]')) {
+    store.set({ openFilter: null }, { silent: true });
+    if (!renderBestSellers('all')) render();
+    return;
+  }
+  /* --- Best Sellers page: clear all its filters --- */
+  if (e.target.closest('[data-bs-clear]')) {
+    store.reset(['bsBrand', 'bsSegment', 'bsScore', 'bsLimit', 'bsMinBs', 'bsMinRec']);
+    if (!renderBestSellers('all')) render();
     return;
   }
   if (e.target.closest('[data-toggle-dir]')) {
     store.set({ dir: store.get('dir') === 'desc' ? 'asc' : 'desc' });
-    render();
+    if (!renderFeed('results')) render();
     return;
   }
 
@@ -449,27 +528,50 @@ document.addEventListener('click', (e) => {
 
 /* --- inputs bound to the store --- */
 document.addEventListener('change', (e) => {
+  /* Best Sellers filter selects (segment / score type) only stage the choice;
+     the grid updates when the user clicks Search. */
+  const bs = e.target.closest('[data-bs-filter]');
+  if (bs) {
+    store.set({ [bs.dataset.bsFilter]: bs.value });
+    return;
+  }
   const el = e.target.closest('[data-store]');
   if (el && !el.dataset.live) {
     let v = el.value;
     if (el.dataset.num != null) v = Number(v);
     const patch = { [el.dataset.store]: v };
-    if (el.dataset.store === 'segmentId') patch.categoryId = 'all';
+    if (el.dataset.store === 'segmentId') { patch.category = []; patch.categoryView = 'all'; }
     store.set(patch);
-    render();
+    /* Feed filter selects update the feed in place; other selects fall back. */
+    if (!renderFeed('all')) render();
     return;
   }
   const nav = e.target.closest('[data-navSelect], [data-nav-select]');
   if (nav) navigate((nav.dataset.navSelect || nav.getAttribute('data-nav-select')).replace('%s', nav.value).replace(/^#/, ''));
 });
 
+/* Best Sellers score thresholds — clamp to 0–100 and stage the value
+   synchronously (no re-render), so Search always reads the latest input. */
+const bsThreshold = (el) => {
+  let v = Math.round(Number(el.value));
+  if (!Number.isFinite(v) || v < 0) v = 0;
+  if (v > 100) v = 100;
+  store.set({ [el.dataset.bsNum]: v });
+};
+
 const liveInput = debounce((el) => {
-  store.set({ [el.dataset.store]: el.value });
-  render();
-  const again = $(`[data-store="${el.dataset.store}"][data-live]`);
+  const key = el.dataset.store;
+  store.set({ [key]: el.value });
+  /* Feed inputs update in place: the dropdown search only touches the filter
+     block, the product search also touches the results + active chips. */
+  const scope = key === 'filterSearch' ? 'filters' : key === 'q' ? 'all' : null;
+  if (!(scope && renderFeed(scope))) render();
+  const again = $(`[data-store="${key}"][data-live]`);
   if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
 }, 260);
 document.addEventListener('input', (e) => {
+  const bsNum = e.target.closest('[data-bs-num]');
+  if (bsNum) { bsThreshold(bsNum); return; }
   const el = e.target.closest('[data-store][data-live]');
   if (el) { liveInput(el); return; }
   const rng = e.target.closest('input[type="range"][data-store]');
@@ -615,6 +717,16 @@ document.addEventListener('keydown', (e) => {
     if (first) { closeOverlays(); navigate(first.dataset.phref.replace(/^#/, '')); }
   }
   if (e.key === '/' && !/input|textarea|select/i.test(document.activeElement.tagName)) { e.preventDefault(); openPalette(); }
+});
+
+$('#sidebar').addEventListener('click', (e) => {
+  if (!e.target.closest('.nav__item')) $('#app').classList.remove('is-collapsed');
+});
+
+$('#app').addEventListener('click', (e) => {
+  if (window.matchMedia('(min-width: 1025px)').matches && !e.target.closest('#sidebar')) {
+    $('#app').classList.add('is-collapsed');
+  }
 });
 
 /* ---------------------------------------------------------------

@@ -3,7 +3,7 @@
    ============================================================= */
 import DB from '../data/db.js';
 import store from '../core/store.js';
-import { esc, round, fmtNum, fmtDate, fmtDateShort, sortBy, daysBetween, rng, randInt } from '../core/util.js';
+import { esc, round, fmtNum, fmtDate, fmtDateShort, sortBy, daysBetween, rng, randInt, clamp } from '../core/util.js';
 import { multiLine, sparkline, availabilityStrip, contributionBar, barList } from '../components/charts.js';
 import {
   pageHead, panel, sectionHead, delta, scorePair, signalGroup, trustStrip, demoTag,
@@ -268,48 +268,106 @@ function attrCount(field, value) {
   return { n, d: randInt(rng(`pdc|${field}|${value}`), 4, 34) };
 }
 
+/* How strongly the two products share attributes, 0–100. Drives the strength
+   meter shown under the matched "signal" badge on each similar-product card. */
+function similarStrength(p, x) {
+  let s = 0;
+  if (x.silhouette === p.silhouette) s += 32;
+  if (x.category === p.category) s += 22;
+  if (x.pattern === p.pattern) s += 16;
+  if (x.material === p.material) s += 10;
+  const shared = x.colors.filter((c) => p.colors.some((pc) => pc.name === c.name)).length;
+  s += Math.min(shared / Math.max(p.colors.length, 1), 1) * 20;
+  return Math.round(clamp(s, 8, 100));
+}
+
 function similarOf(p) {
   const out = [];
   DB.products.forEach((x) => {
     if (x.id === p.id) return;
+    if (x.brandId === p.brandId) return; // only surface similar products from other brands
     let badge = null;
     if (x.silhouette === p.silhouette) badge = 'Similar Silhouette';
     else if (x.colors.some((c) => p.colors.some((pc) => pc.name === c.name))) badge = 'Similar Color';
     else if (x.pattern === p.pattern) badge = 'Similar Graphic';
-    if (badge) out.push({ p: x, badge });
+    if (badge) out.push({ p: x, badge, strength: similarStrength(p, x) });
   });
   return out;
 }
 
-function similarCard(x, badge) {
+function priceSummary(p, discount) {
+  return `<div class="pdc__price">
+    <span><em>Current price</em><strong>${p.currency}${fmtNum(p.price, 2)}</strong></span>
+    <span><em>Launch price</em><b>${p.currency}${fmtNum(p.listPrice, 2)}</b></span>
+    <span><em>Discount</em><b>${discount ? `${discount}%` : '—'}</b></span>
+  </div>`;
+}
+
+function productSignals(p) {
+  const events = p.timeline.flatMap((entry) => entry.events);
+  const countEvents = (pattern) => events
+    .filter((event) => pattern.test(event.text))
+    .reduce((total, event) => total + (Number(event.text.match(/^(\d+)/)?.[1]) || 1), 0);
+  const replenishments = countEvents(/restocked or newly available/i);
+  const recolours = countEvents(/new colourway/i);
+  return `<div class="pdc-signals">
+    <div class="pdc-signals__head">
+      <span>Product signals</span>
+      <time>${fmtDateShort(p.seenFrom)} – ${fmtDate(p.scoreDate)}</time>
+    </div>
+    <div class="pdc-signals__list">
+      <span>${replenishments}x Replenishment</span>
+      <span>${recolours}x Recolour</span>
+      <span>${p.values.discountResistance}% Discount resistance</span>
+    </div>
+  </div>`;
+}
+
+/* context for the similar-products links: 'feed' opens the compact view (as
+   from the Product Feed), '' opens the full view (as from Best Sellers). Set at
+   the start of each view() so the similar cards inherit the current context. */
+let SIM_FROM = '';
+
+function similarCard(x, badge, strength = 0) {
   const saved = store.isSaved(x.id);
+  const href = `#/products/${x.id}${SIM_FROM ? `?from=${SIM_FROM}` : ''}`;
+  const restocks = (x.timeline || []).reduce(
+    (n, t) => n + (t.events || []).filter((e) => /restock/i.test(e.text)).length, 0);
+  const colorSignal = x.values ? Math.round(x.values.colorRenewal) : null;
+  const swatch = (x.colors && x.colors[0] && x.colors[0].hex) || '#999';
   return `<article class="pcard pcard--sim">
-    <a class="pcard__img" href="#/products/${x.id}?from=feed"><img loading="lazy" src="${x.thumb}" alt="${esc(x.name)}"></a>
+    <a class="pcard__img" href="${href}"><img loading="lazy" src="${x.thumb}" alt="${esc(x.name)}"></a>
     <button class="pcard__save ${saved ? 'is-saved' : ''}" data-save="${x.id}" aria-pressed="${saved}" aria-label="Save to My Collections" title="Save to My Collections">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 20.3l-1.4-1.3C5.4 14.3 2 11.2 2 7.5 2 5 4 3 6.5 3 8 3 9.4 3.7 12 6c2.6-2.3 4-3 5.5-3C20 3 22 5 22 7.5c0 3.7-3.4 6.8-8.6 11.5z"/></svg>
     </button>
     <div class="pcard__body">
       <div class="pcard__brand">${esc(x.brand)}</div>
-      <a class="pcard__name" href="#/products/${x.id}?from=feed">${esc(x.name)}</a>
+      <a class="pcard__name" href="${href}">${esc(x.name)}</a>
       <div class="pcard__price">${x.currency}${fmtNum(x.price, 2)}</div>
       <div class="pcard__scores">
         <div class="pcard__score pcard__score--bs"><span>Bestseller</span><b>${round(x.bestseller, 1)}%</b></div>
         <div class="pcard__score pcard__score--rec"><span>Recommended</span><b>${round(x.recommended, 1)}%</b></div>
       </div>
-      <div class="simfoot"><span class="simbadge">${badge}</span></div>
+      <div class="pcard__tags">
+        <span class="ptag ptag--signal" title="Restock events seen in the observation window">
+          <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 0114-5m2 0V3m0 4h-4M20 12a8 8 0 01-14 5m-2 0v4m0-4h4"/></svg>
+          ${restocks} restock${restocks === 1 ? '' : 's'}
+        </span>
+        ${colorSignal !== null ? `<span class="ptag ptag--signal" title="Colour renewal signal — how actively the colourway offer is refreshed">
+          <span class="ptag__dot" style="background:${swatch}"></span>
+          Colour ${colorSignal}
+        </span>` : ''}
+      </div>
     </div>
   </article>`;
 }
 
 function viewCompact(p, query) {
+  SIM_FROM = 'feed';
   const watched = store.isSaved(p.id);
   const discount = p.listPrice > p.price ? Math.round((1 - p.price / p.listPrice) * 100) : 0;
   const trends = p.trendIds.map((id) => DB.trend(id)).filter(Boolean);
   const theme = trends.length ? sortBy(trends, (t) => t.score)[0].name : `${p.silhouette} ${p.material}`;
-  const brandPool = sortBy(DB.products.filter((x) => x.brandId === p.brandId), (x) => x.bestseller);
-  const rank = brandPool.findIndex((x) => x.id === p.id) + 1;
-  const rankLabel = p.core ? `#${rank} in ${esc(p.brand)}` : 'New';
-
   const col = attrCount('color', p.colors[0]?.name || '');
   const sil = attrCount('silhouette', p.silhouette);
 
@@ -343,8 +401,7 @@ function viewCompact(p, query) {
           <div>
             <div class="pdc__brand">${esc(p.brand)}</div>
             <h1 class="pdc__name">${esc(p.name)}</h1>
-            <div class="pdc__price"><strong>${p.currency}${fmtNum(p.price, 2)}</strong>
-              ${discount ? `<del>${p.currency}${fmtNum(p.listPrice, 2)}</del><span class="chip chip--down">−${discount}%</span>` : ''}</div>
+            ${priceSummary(p, discount)}
           </div>
           <div class="row gap-xs">
             <button class="pcard__save ${watched ? 'is-saved' : ''}" data-save="${p.id}" aria-pressed="${watched}" aria-label="Save to My Collections" title="Save to My Collections">
@@ -365,28 +422,18 @@ function viewCompact(p, query) {
       <div class="card pdc-card">
         <div class="pdc-infogrid">
           ${info('Launched date', fmtDate(p.seenFrom))}
-          ${info('Product rank', rankLabel)}
-          ${info('Discount', discount ? `${discount}%` : '—')}
+          ${info('Last scrape date', fmtDate(p.scoreDate))}
           ${info('Market', esc(DB.market(p.market)?.name || '—'))}
-          ${info('Listing price', `${p.currency}${fmtNum(p.listPrice, 0)}`)}
-          ${info('Category', esc(p.category))}
         </div>
       </div>
+
+      <div class="card pdc-card">${productSignals(p)}</div>
 
       <div class="card pdc-card">
         <div class="eyebrow">Product attributes</div>
         <div class="row row--wrap gap-xs mt-xs">
           <span class="pdc-attr"><span class="swatchdot" style="background:${p.colors[0]?.hex || '#ccc'}"></span>${esc(p.colors[0]?.name || '—')} <em>${col.n}</em> ${delta(col.d)}</span>
           <span class="pdc-attr"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg>${esc(p.silhouette)} <em>${sil.n}</em> ${delta(sil.d)}</span>
-        </div>
-      </div>
-
-      <div class="card pdc-card">
-        <div class="eyebrow">Performance signals</div>
-        <div class="row row--wrap gap-xs mt-xs">
-          <span class="pdc-sig">Replenished <em>${p.values.replenishment}/100</em></span>
-          <span class="pdc-sig">Discount resistance <em>${p.values.discountResistance}%</em></span>
-          <span class="pdc-sig">Stockout pressure <em>${p.values.stockoutPressure}/100</em></span>
         </div>
       </div>
     </div>
@@ -407,7 +454,7 @@ function viewCompact(p, query) {
         </select>
       </div>
     </div>
-    <div class="pgrid">${shown.map((s) => similarCard(s.p, s.badge)).join('')}</div>
+    <div class="pgrid">${shown.map((s) => similarCard(s.p, s.badge, s.strength)).join('')}</div>
     ${pages > 1 ? `<div class="pdc-pager">
       ${cur > 1 ? `<a class="btn btn--sm" href="${qs(`ppage=${cur - 1}`)}">Previous</a>` : '<span class="btn btn--sm" style="opacity:.4;pointer-events:none">Previous</span>'}
       ${Array.from({ length: pages }, (_, i) => i + 1).slice(Math.max(0, cur - 3), Math.max(0, cur - 3) + 5).map((n) => `<a class="btn btn--sm ${n === cur ? 'btn--primary' : ''}" href="${qs(`ppage=${n}`)}">${n}</a>`).join('')}
@@ -424,14 +471,19 @@ export function view({ id }, query = {}) {
 }
 
 function viewFull(p, query = {}) {
+  SIM_FROM = '';
   const watched = store.isSaved(p.id);
   const discount = p.listPrice > p.price ? Math.round((1 - p.price / p.listPrice) * 100) : 0;
   const brandPool = sortBy(DB.products.filter((x) => x.brandId === p.brandId), (x) => x.bestseller);
   const rank = brandPool.findIndex((x) => x.id === p.id) + 1;
-  const rankLabel = p.core ? `#${rank} in ${esc(p.brand)}` : 'New';
   const col = attrCount('color', p.colors[0]?.name || '');
   const sil = attrCount('silhouette', p.silhouette);
   const info = (label, value) => `<div class="pdc-info"><span class="pdc-info__k">${label}</span><span class="pdc-info__v">${value}</span></div>`;
+  // rank movement vs the previous scoring round (previous history snapshot)
+  const prevPool = sortBy(DB.products.filter((x) => x.brandId === p.brandId),
+    (x) => (x.history && x.history.length > 1 ? x.history[x.history.length - 2].bs : x.bestseller));
+  const prevRank = prevPool.findIndex((x) => x.id === p.id) + 1;
+  const rankMove = prevRank - rank; // positive → climbed positions this round
 
   // similar products with sort + pagination via URL
   let sims = similarOf(p);
@@ -461,8 +513,11 @@ function viewFull(p, query = {}) {
           <div>
             <div class="pdc__brand">${esc(p.brand)}${p.subBrand ? ` · ${esc(p.subBrand)}` : ''}</div>
             <h1 class="pdc__name">${esc(p.name)}</h1>
-            <div class="pdc__price"><strong>${p.currency}${fmtNum(p.price, 2)}</strong>
-              ${discount ? `<del>${p.currency}${fmtNum(p.listPrice, 2)}</del><span class="chip chip--down">−${discount}%</span>` : ''}</div>
+            <div class="pdc__rank small">
+              ${p.core ? `#${rank} <span class="muted-2">in ${esc(p.brand)}</span>` : '<span class="muted-2">New entry</span>'}
+              ${p.core && rankMove !== 0 ? delta(rankMove, { unit: rankMove === 1 || rankMove === -1 ? ' place' : ' places' }) : ''}
+            </div>
+            ${priceSummary(p, discount)}
           </div>
           <div class="row gap-xs">
             <button class="pcard__save ${watched ? 'is-saved' : ''}" data-save="${p.id}" aria-pressed="${watched}" aria-label="Save to My Collections" title="Save to My Collections">
@@ -495,28 +550,18 @@ function viewFull(p, query = {}) {
       <div class="card pdc-card">
         <div class="pdc-infogrid">
           ${info('Launched date', fmtDate(p.seenFrom))}
-          ${info('Product rank', rankLabel)}
-          ${info('Discount', discount ? `${discount}%` : '—')}
+          ${info('Last scrape date', fmtDate(p.scoreDate))}
           ${info('Market', esc(DB.market(p.market)?.name || '—'))}
-          ${info('Listing price', `${p.currency}${fmtNum(p.listPrice, 0)}`)}
-          ${info('Product category', esc(p.category))}
         </div>
       </div>
+
+      <div class="card pdc-card">${productSignals(p)}</div>
 
       <div class="card pdc-card">
         <div class="eyebrow">Product attributes</div>
         <div class="row row--wrap gap-xs mt-xs">
           <span class="pdc-attr"><span class="swatchdot" style="background:${p.colors[0]?.hex || '#ccc'}"></span>${esc(p.colors[0]?.name || '—')} <em>${col.n}</em> ${delta(col.d)}</span>
           <span class="pdc-attr"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg>${esc(p.silhouette)} <em>${sil.n}</em> ${delta(sil.d)}</span>
-        </div>
-      </div>
-
-      <div class="card pdc-card">
-        <div class="eyebrow">Performance signals</div>
-        <div class="row row--wrap gap-xs mt-xs">
-          <span class="pdc-sig">Replenished <em>${p.values.replenishment}/100</em></span>
-          <span class="pdc-sig">Discount resistance <em>${p.values.discountResistance}%</em></span>
-          <span class="pdc-sig">Stockout pressure <em>${p.values.stockoutPressure}/100</em></span>
         </div>
       </div>
     </div>
@@ -537,7 +582,7 @@ function viewFull(p, query = {}) {
         </select>
       </div>
     </div>
-    <div class="pgrid">${shown.map((s) => similarCard(s.p, s.badge)).join('')}</div>
+    <div class="pgrid">${shown.map((s) => similarCard(s.p, s.badge, s.strength)).join('')}</div>
     ${pages > 1 ? `<div class="pdc-pager">
       ${cur > 1 ? `<a class="btn btn--sm" href="${qs(`ppage=${cur - 1}`)}">Previous</a>` : '<span class="btn btn--sm" style="opacity:.4;pointer-events:none">Previous</span>'}
       ${Array.from({ length: pages }, (_, i) => i + 1).slice(Math.max(0, cur - 3), Math.max(0, cur - 3) + 5).map((n) => `<a class="btn btn--sm ${n === cur ? 'btn--primary' : ''}" href="${qs(`ppage=${n}`)}">${n}</a>`).join('')}

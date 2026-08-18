@@ -143,7 +143,7 @@ export function view(params, query = {}) {
   ${pageHead({
     title: 'Brand Comparison',
     cls: 'pagehead--feed',
-    aside: `${demoTag()}<button class="btn btn--primary" data-export="brand-comparison">Export</button>`,
+    aside: `${demoTag()}`,
   })}
 
   <div class="bc-bar">

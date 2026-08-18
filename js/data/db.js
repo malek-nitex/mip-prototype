@@ -281,7 +281,10 @@ export const DB = {
   filterProducts(f = {}) {
     let out = products.slice();
     if (f.segmentId) out = out.filter((p) => p.segmentId === f.segmentId);
-    if (f.brandId && f.brandId !== 'all') out = out.filter((p) => p.brandId === f.brandId);
+    if (Array.isArray(f.brandIds) && f.brandIds.length) out = out.filter((p) => f.brandIds.includes(p.brandId));
+    else if (f.brandId && f.brandId !== 'all') out = out.filter((p) => p.brandId === f.brandId);
+    if (Array.isArray(f.category) && f.category.length) out = out.filter((p) => f.category.includes(p.category));
+    if (f.categoryView && f.categoryView !== 'all') out = out.filter((p) => p.category === f.categoryView);
     if (f.categoryId && f.categoryId !== 'all') out = out.filter((p) => p.categoryId === f.categoryId);
     if (f.marketId && f.marketId !== 'global') out = out.filter((p) => p.market === f.marketId);
     if (f.season && f.season !== 'all') out = out.filter((p) => p.season === f.season);
@@ -300,19 +303,11 @@ export const DB = {
               : st === 'restocked' ? (p.values?.replenishment || 0) >= 70
                 : true));
     }
-    if (f.priceBand && f.priceBand !== 'all') {
-      const b = f.priceBand;
-      out = out.filter((p) => (
-        b === 'u50' ? p.price < 50
-          : b === '50-100' ? p.price >= 50 && p.price < 100
-            : b === '100-150' ? p.price >= 100 && p.price < 150
-              : b === '150+' ? p.price >= 150
-                : true));
-    }
     if (f.core === 'with') out = out.filter((p) => p.core);
     if (f.core === 'without') out = out.filter((p) => !p.core);
     if (f.minBs) out = out.filter((p) => p.bestseller >= f.minBs);
     if (f.minRec) out = out.filter((p) => p.recommended >= f.minRec);
+    if (f.minPrice) out = out.filter((p) => p.price >= f.minPrice);
     if (f.maxPrice) out = out.filter((p) => p.price <= f.maxPrice);
     if (f.q) {
       const q = f.q.toLowerCase();

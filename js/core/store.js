@@ -6,10 +6,11 @@ const KEY = 'mip.state.v1';
 const DEFAULTS = {
   marketId: 'global',
   segmentId: 'menswear',
-  brandId: 'all',
-  categoryId: 'all',
+  brandIds: [],                    // [] = all brands, else array of brandIds
+  category: [],
+  categoryView: 'all',
   productStatus: 'all',         // all | bestseller | recommended | new | restocked
-  priceBand: 'all',             // all | u50 | 50-100 | 100-150 | 150+
+  minPrice: 0,
   silhouette: [],
   color: [],
   graphic: [],               // pattern / print
@@ -26,6 +27,13 @@ const DEFAULTS = {
   minBs: 0,
   minRec: 0,
   maxPrice: 0,
+  /* Best Sellers page filters (kept separate from the product feed filters) */
+  bsBrand: [],                  // [] = all brands, else array of brandIds
+  bsSegment: 'all',             // all | menswear | womenswear | kidswear
+  bsScore: 'bestseller',        // bestseller | recommended
+  bsLimit: 20,                  // global top 20 | 50
+  bsMinBs: 0,                   // show products at/above this Bestseller Score
+  bsMinRec: 0,                  // show products at/above this Recommended Score
   view: 'grid',                 // table | grid
   lifecycle: 'all',
   trendType: 'all',
@@ -40,15 +48,22 @@ const DEFAULTS = {
 
 function load() {
   let s;
+  let saved;
   try {
     const raw = localStorage.getItem(KEY);
-    s = raw ? { ...DEFAULTS, ...JSON.parse(raw) } : { ...DEFAULTS };
+    saved = raw ? JSON.parse(raw) : null;
+    s = saved ? { ...DEFAULTS, ...saved } : { ...DEFAULTS };
   } catch { s = { ...DEFAULTS }; }
   if (!Array.isArray(s.collections)) s.collections = [];
   // migrate legacy single-value attribute filters into multi-select arrays
-  ['silhouette', 'color', 'graphic', 'detail'].forEach((k) => {
+  ['category', 'silhouette', 'color', 'graphic', 'detail'].forEach((k) => {
     if (!Array.isArray(s[k])) s[k] = (!s[k] || s[k] === 'all') ? [] : [s[k]];
   });
+  // Brand filters are multi-select. Migrate the Product Feed's legacy single value.
+  if (!saved || !Array.isArray(saved.brandIds)) s.brandIds = (!s.brandId || s.brandId === 'all') ? [] : [s.brandId];
+  delete s.brandId;
+  // Best Sellers brand filter is now multi-select
+  if (!Array.isArray(s.bsBrand)) s.bsBrand = (!s.bsBrand || s.bsBrand === 'all') ? [] : [s.bsBrand];
   // transient UI state should never survive a reload
   s.openFilter = null;
   s.filterSearch = '';
@@ -128,21 +143,25 @@ export const store = {
   savedCount() { return new Set(state.collections.flatMap((c) => c.items)).size; },
   productFilters() {
     return {
-      segmentId: state.segmentId, brandId: state.brandId, categoryId: state.categoryId,
+      segmentId: state.segmentId, brandIds: state.brandIds, category: state.category, categoryView: state.categoryView,
       marketId: state.marketId, season: state.season, core: state.core, q: state.q,
       sort: state.sort, dir: state.dir, minBs: state.minBs, minRec: state.minRec,
-      maxPrice: state.maxPrice, productStatus: state.productStatus, priceBand: state.priceBand,
+      minPrice: state.minPrice, maxPrice: state.maxPrice, productStatus: state.productStatus,
       silhouette: state.silhouette, color: state.color, graphic: state.graphic, detail: state.detail,
     };
   },
   activeFilterChips() {
     const out = [];
-    if (state.brandId !== 'all') out.push({ k: 'brandId', label: 'Brand', value: state.brandId, reset: 'all' });
+    (Array.isArray(state.brandIds) ? state.brandIds : []).forEach((brandId) => {
+      out.push({ k: 'brandIds', label: 'Brand', value: brandId, multi: true });
+    });
     if (state.productStatus !== 'all') out.push({ k: 'productStatus', label: 'Status', value: state.productStatus, reset: 'all' });
-    if (state.categoryId !== 'all') out.push({ k: 'categoryId', label: 'Category', value: state.categoryId, reset: 'all' });
-    if (state.priceBand !== 'all') out.push({ k: 'priceBand', label: 'Price', value: state.priceBand, reset: 'all' });
+    if (state.minPrice || state.maxPrice) {
+      const range = `${state.minPrice ? `£${state.minPrice}` : 'Any'} – ${state.maxPrice ? `£${state.maxPrice}` : 'Any'}`;
+      out.push({ k: 'priceRange', label: 'Price', value: range, reset: '' });
+    }
     if (state.season !== 'all') out.push({ k: 'season', label: 'Season', value: state.season, reset: 'all' });
-    const multi = [['silhouette', 'Silhouette'], ['color', 'Colour'], ['graphic', 'Graphic'], ['detail', 'Details']];
+    const multi = [['category', 'Category'], ['silhouette', 'Silhouette'], ['color', 'Colour'], ['graphic', 'Graphic'], ['detail', 'Details']];
     multi.forEach(([k, label]) => {
       (Array.isArray(state[k]) ? state[k] : []).forEach((value) => {
         out.push({ k, label, value, multi: true });

@@ -208,6 +208,10 @@ export function productCell(p, from = '') {
 export function productCard(p, rank, from = '', opts = {}) {
   const saved = store.isSaved(p.id);
   const href = `#/products/${p.id}${from ? `?from=${from}` : ''}`;
+  const restocks = (p.timeline || []).reduce(
+    (n, t) => n + (t.events || []).filter((e) => /restock/i.test(e.text)).length, 0);
+  const colorSignal = p.values ? Math.round(p.values.colorRenewal) : null;
+  const swatch = (p.colors && p.colors[0] && p.colors[0].hex) || '#999';
   return `<article class="pcard">
     <a class="pcard__img" href="${href}">
       <img loading="lazy" src="${p.thumb}" alt="${esc(p.name)}">
@@ -225,8 +229,14 @@ export function productCard(p, rank, from = '', opts = {}) {
         <div class="pcard__score pcard__score--rec"><span>Recommended</span><b>${round(p.recommended, 1)}%</b></div>
       </div>` : ''}
       <div class="pcard__tags">
-        <span class="ptag">${esc(p.silhouette)}</span>
-        <span class="ptag">${esc(p.material)}</span>
+        <span class="ptag ptag--signal" title="Restock events seen in the observation window">
+          <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 0114-5m2 0V3m0 4h-4M20 12a8 8 0 01-14 5m-2 0v4m0-4h4"/></svg>
+          ${restocks} restock${restocks === 1 ? '' : 's'}
+        </span>
+        ${colorSignal !== null ? `<span class="ptag ptag--signal" title="Colour renewal signal — how actively the colourway offer is refreshed">
+          <span class="ptag__dot" style="background:${swatch}"></span>
+          Colour ${colorSignal}
+        </span>` : ''}
       </div>
     </div>
   </article>`;
