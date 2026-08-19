@@ -194,6 +194,7 @@ export function productCell(p, from = '') {
 }
 
 export function productCard(p, rank, from = '', opts = {}) {
+  const rankTile = opts.alt || opts.rankTile;
   const saved = store.isSaved(p.id);
   const href = `#/products/${p.id}${from ? `?from=${from}` : ''}`;
   const restocks = (p.timeline || []).reduce(
@@ -203,7 +204,7 @@ export function productCard(p, rank, from = '', opts = {}) {
   return `<article class="pcard">
     <a class="pcard__img" href="${href}">
       <img loading="lazy" src="${p.thumb}" alt="${esc(p.name)}">
-      ${rank ? `<span class="pcard__rank">#${rank}</span>` : ''}
+      ${rank ? `<span class="pcard__rank ${rankTile ? 'pcard__rank--tile' : ''}">${rankTile ? `<small>Rank</small><b>${String(rank).padStart(2, '0')}</b>` : `#${rank}`}</span>` : ''}
     </a>
     <button class="pcard__save ${saved ? 'is-saved' : ''}" data-save="${p.id}" aria-pressed="${saved}" aria-label="Save to My Collections" title="Save to My Collections">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 20.3l-1.4-1.3C5.4 14.3 2 11.2 2 7.5 2 5 4 3 6.5 3 8 3 9.4 3.7 12 6c2.6-2.3 4-3 5.5-3C20 3 22 5 22 7.5c0 3.7-3.4 6.8-8.6 11.5z"/></svg>

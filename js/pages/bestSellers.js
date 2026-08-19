@@ -14,6 +14,7 @@ const RANK_BY = [
   ['bestseller', 'Bestseller Score'],
 ];
 const RESULT_LIMITS = [[5, 'Top 5'], [10, 'Top 10'], [20, 'Top 20'], [30, 'Top 30'], [40, 'Top 40'], [50, 'Top 50']];
+const PRODUCTS_PER_PAGE = 12;
 
 /* a flat labelled dropdown reused for the brand / segment / score filters */
 function ddField(label, key, options, cur) {
@@ -50,8 +51,14 @@ function filterBar() {
     ${thresholdField('Recommended score ≥', 'bsMinRec', s.bsMinRec)}
     ${thresholdField('Bestseller score ≥', 'bsMinBs', s.bsMinBs)}
     <div class="field field--auto bs-actions">
-      <button class="btn btn--sm btn--primary bs-search" type="button" data-bs-search>Search</button>
-      <button class="btn btn--sm bs-clear" type="button" data-bs-clear>Clear</button>
+      <button class="bs-action" type="button" data-bs-search>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
+        <span>Search</span>
+      </button>
+      <button class="bs-action" type="button" data-bs-clear>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        <span>Clear</span>
+      </button>
     </div>
   </div>`;
 }
@@ -100,14 +107,17 @@ function sectionsHtml() {
     && (s.bsSegment === 'all' || p.segmentId === s.bsSegment)
     && p.bestseller >= minBs
     && p.recommended >= minRec), (p) => p[by]).slice(0, limit);
+  const pages = Math.max(1, Math.ceil(ranked.length / PRODUCTS_PER_PAGE));
+  const page = Math.min(Math.max(1, Number(s.bsPage) || 1), pages);
+  const shown = ranked.slice((page - 1) * PRODUCTS_PER_PAGE, page * PRODUCTS_PER_PAGE);
   const rankByProduct = new Map(ranked.map((p, index) => [p.id, index + 1]));
   const brands = DB.brands
-    .filter((b) => ranked.some((p) => p.brandId === b.id))
-    .sort((a, b) => Math.min(...ranked.filter((p) => p.brandId === a.id).map((p) => rankByProduct.get(p.id)))
-      - Math.min(...ranked.filter((p) => p.brandId === b.id).map((p) => rankByProduct.get(p.id))));
+    .filter((b) => shown.some((p) => p.brandId === b.id))
+    .sort((a, b) => Math.min(...shown.filter((p) => p.brandId === a.id).map((p) => rankByProduct.get(p.id)))
+      - Math.min(...shown.filter((p) => p.brandId === b.id).map((p) => rankByProduct.get(p.id))));
 
   const sections = brands.map((b) => {
-    const items = ranked.filter((p) => p.brandId === b.id);
+    const items = shown.filter((p) => p.brandId === b.id);
     if (!items.length) return '';
 
     const meta = [b.kind, b.country, `${items.length} product${items.length === 1 ? '' : 's'} shown`].join(' · ');
@@ -124,7 +134,7 @@ function sectionsHtml() {
           <button class="btn bs-viewall" type="button">View all</button>
         </div>
       </div>
-      <div class="pgrid">${items.map((p) => productCard(p, rankByProduct.get(p.id), '', { scores: true })).join('')}</div>
+      <div class="pgrid">${items.map((p) => productCard(p, rankByProduct.get(p.id), '', { scores: true, rankTile: true })).join('')}</div>
     </section>`;
   }).filter(Boolean).join('');
 
@@ -133,7 +143,16 @@ function sectionsHtml() {
       'Try lowering the score thresholds, choosing another segment, or selecting All Brands.',
       '<button class="btn btn--primary" type="button" data-bs-clear>Clear filters</button>');
   }
-  return sections;
+  if (pages <= 1) return sections;
+
+  const start = Math.max(1, Math.min(page - 2, pages - 4));
+  const end = Math.min(pages, start + 4);
+  return `${sections}<nav class="product-pager" aria-label="Best Sellers pages">
+    <button class="btn btn--sm" type="button" data-bs-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>Previous</button>
+    ${Array.from({ length: end - start + 1 }, (_, i) => start + i).map((n) =>
+      `<button class="btn btn--sm ${n === page ? 'btn--primary' : ''}" type="button" data-bs-page="${n}" aria-current="${n === page ? 'page' : 'false'}">${n}</button>`).join('')}
+    <button class="btn btn--sm" type="button" data-bs-page="${page + 1}" ${page === pages ? 'disabled' : ''}>Next</button>
+  </nav>`;
 }
 
 export function view() {

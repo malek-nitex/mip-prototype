@@ -15,6 +15,7 @@ const SIZE_LABEL = { existing: 'In stock', new: 'New', replenished: 'Restocked',
 const COLOR_STATE_CLS = { new: 'colorchip--new', removed: 'colorchip--removed', renewed: 'colorchip--renewed', existing: '' };
 
 function gallery(p) {
+  const ranks = scoreRanks(p);
   return `<div class="gallery">
     <div class="gallery__main">
       <img id="galleryMain" src="${p.images[0]}" alt="${esc(p.name)}">
@@ -22,6 +23,10 @@ function gallery(p) {
         ${p.core ? '<span class="chip chip--bs">Core</span>' : ''}
         <span class="chip">${esc(p.season)}</span>
         <span class="tag tag--demo">Demo imagery</span>
+      </div>
+      <div class="gallery__rank-stickers" aria-label="Score ranks within ${esc(p.brand)}">
+        <span class="pcard__rank-sticker pcard__rank-sticker--rec">Rec #${ranks.recommended}</span>
+        <span class="pcard__rank-sticker pcard__rank-sticker--bs">Best #${ranks.bestseller}</span>
       </div>
     </div>
     <div class="gallery__thumbs">
@@ -361,6 +366,35 @@ function productSignals(p) {
   </div>`;
 }
 
+function scoreRanks(p) {
+  const brandProducts = DB.products.filter((product) => product.brandId === p.brandId);
+  const rankFor = (score) => sortBy(brandProducts, (product) => product[score])
+    .findIndex((product) => product.id === p.id) + 1;
+  return { recommended: rankFor('recommended'), bestseller: rankFor('bestseller') };
+}
+
+function scoreOverview(p) {
+  const ranks = scoreRanks(p);
+  return `<div class="pdscore-overview pdc-summary__scores">
+    <article class="pdscore-total pdscore-total--rec">
+      <div class="pdscore-total__head">
+        <span>Recommended Score</span>
+        <span class="pdscore-rank" title="Recommended Score rank within ${esc(p.brand)}">Rank #${ranks.recommended}</span>
+      </div>
+      <strong>${round(p.recommended, 1)}%</strong>
+      <div class="pdscore-bar"><i style="width:${p.recommended}%"></i></div>
+    </article>
+    <article class="pdscore-total pdscore-total--bs">
+      <div class="pdscore-total__head">
+        <span>Bestseller Score</span>
+        <span class="pdscore-rank" title="Bestseller Score rank within ${esc(p.brand)}">Rank #${ranks.bestseller}</span>
+      </div>
+      <strong>${round(p.bestseller, 1)}%</strong>
+      <div class="pdscore-bar"><i style="width:${p.bestseller}%"></i></div>
+    </article>
+  </div>`;
+}
+
 /* context for the similar-products links: 'feed' opens the compact view (as
    from the Product Feed), '' opens the full view (as from Best Sellers). Set at
    the start of each view() so the similar cards inherit the current context. */
@@ -369,12 +403,19 @@ let SIM_FROM = '';
 function similarCard(x, badge, strength = 0) {
   const saved = store.isSaved(x.id);
   const href = `#/products/${x.id}${SIM_FROM ? `?from=${SIM_FROM}` : ''}`;
+  const ranks = scoreRanks(x);
   const restocks = (x.timeline || []).reduce(
     (n, t) => n + (t.events || []).filter((e) => /restock/i.test(e.text)).length, 0);
   const colorSignal = x.values ? Math.round(x.values.colorRenewal) : null;
   const swatch = (x.colors && x.colors[0] && x.colors[0].hex) || '#999';
   return `<article class="pcard pcard--sim">
-    <a class="pcard__img" href="${href}"><img loading="lazy" src="${x.thumb}" alt="${esc(x.name)}"></a>
+    <a class="pcard__img" href="${href}">
+      <img loading="lazy" src="${x.thumb}" alt="${esc(x.name)}">
+      <span class="pcard__rank-stickers" aria-label="Score ranks within ${esc(x.brand)}">
+        <span class="pcard__rank-sticker pcard__rank-sticker--rec">Rec #${ranks.recommended}</span>
+        <span class="pcard__rank-sticker pcard__rank-sticker--bs">Best #${ranks.bestseller}</span>
+      </span>
+    </a>
     <button class="pcard__save ${saved ? 'is-saved' : ''}" data-save="${x.id}" aria-pressed="${saved}" aria-label="Save to My Collections" title="Save to My Collections">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 20.3l-1.4-1.3C5.4 14.3 2 11.2 2 7.5 2 5 4 3 6.5 3 8 3 9.4 3.7 12 6c2.6-2.3 4-3 5.5-3C20 3 22 5 22 7.5c0 3.7-3.4 6.8-8.6 11.5z"/></svg>
     </button>
@@ -443,6 +484,7 @@ function viewCompact(p, query) {
             </button>
           </div>
         </div>
+        ${scoreOverview(p)}
       </div>
 
       <div class="card pdc-card">
@@ -541,16 +583,7 @@ function viewFull(p, query = {}) {
           </div>
         </div>
         <div class="pdc-summary__score-row">
-          <div class="pdscore-overview pdc-summary__scores">
-            <article class="pdscore-total pdscore-total--rec">
-              <div><span>Recommended Score</span><strong>${round(p.recommended, 1)}%</strong></div>
-              <div class="pdscore-bar"><i style="width:${p.recommended}%"></i></div>
-            </article>
-            <article class="pdscore-total pdscore-total--bs">
-              <div><span>Bestseller Score</span><strong>${round(p.bestseller, 1)}%</strong></div>
-              <div class="pdscore-bar"><i style="width:${p.bestseller}%"></i></div>
-            </article>
-          </div>
+          ${scoreOverview(p)}
           <button class="btn btn--primary" data-validate="${p.id}" data-kind="bs">See the evidence</button>
         </div>
       </div>

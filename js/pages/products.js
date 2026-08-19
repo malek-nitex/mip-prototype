@@ -21,6 +21,7 @@ const STATUS_OPTS = [
   ['all', 'Product Status'], ['recommended', 'Recommended'], ['bestseller', 'Bestsellers'], ['new', 'New in'], ['restocked', 'Restocked'],
 ];
 const WINDOWS = ['7d', '15d', '30d', 'Custom'];
+const PRODUCTS_PER_PAGE = 60;
 
 /* a flat dropdown pill; shows the filter name until a value is picked */
 function ddSelect(key, options, cur, defVal = 'all', swatch = '') {
@@ -249,8 +250,20 @@ function activeChips() {
   </div>`;
 }
 
-function gridView(list) {
-  return `<div class="pgrid">${list.map((p, i) => productCard(p, i + 1, 'feed')).join('')}</div>`;
+function gridView(list, firstRank, alternate = false) {
+  return `<div class="pgrid">${list.map((p, i) => productCard(p, firstRank + i, 'feed', { scores: true, alt: alternate, rankTile: true })).join('')}</div>`;
+}
+
+function feedPager(page, pages) {
+  if (pages <= 1) return '';
+  const start = Math.max(1, Math.min(page - 2, pages - 4));
+  const end = Math.min(pages, start + 4);
+  return `<nav class="product-pager" aria-label="Product feed pages">
+    <button class="btn btn--sm" type="button" data-feed-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>Previous</button>
+    ${Array.from({ length: end - start + 1 }, (_, i) => start + i).map((n) =>
+      `<button class="btn btn--sm ${n === page ? 'btn--primary' : ''}" type="button" data-feed-page="${n}" aria-current="${n === page ? 'page' : 'false'}">${n}</button>`).join('')}
+    <button class="btn btn--sm" type="button" data-feed-page="${page + 1}" ${page === pages ? 'disabled' : ''}>Next</button>
+  </nav>`;
 }
 
 /* Filters region — filter bar, top attributes and active chips. Kept
@@ -268,7 +281,11 @@ function resultsRegion() {
   const s = store.get();
   const filters = store.productFilters();
   filters.sort = s.sort === 'bestseller' && s.scoreMode === 'recommended' ? 'recommended' : s.sort;
-  const list = DB.filterProducts(filters).slice(0, 76);
+  const list = DB.filterProducts(filters);
+  const pages = Math.max(1, Math.ceil(list.length / PRODUCTS_PER_PAGE));
+  const page = Math.min(Math.max(1, Number(s.feedPage) || 1), pages);
+  const first = (page - 1) * PRODUCTS_PER_PAGE;
+  const shown = list.slice(first, first + PRODUCTS_PER_PAGE);
   const sel = s.selected.filter((id) => list.some((p) => p.id === id));
 
   return `${sel.length ? `<div class="bulkbar">
@@ -282,7 +299,7 @@ function resultsRegion() {
 
   <div class="listtoolbar">
     <div class="row gap-xs">
-      <span class="small muted">Showing <b class="strong">${list.length}</b> products, highest <b class="strong">${esc((SORTS.find((x) => x[0] === filters.sort) || SORTS[0])[1])}</b> first</span>
+      <span class="small muted">Showing <b class="strong">${list.length ? `${first + 1}–${first + shown.length}` : 0}</b> of <b class="strong">${list.length}</b> products, highest <b class="strong">${esc((SORTS.find((x) => x[0] === filters.sort) || SORTS[0])[1])}</b> first</span>
       <button class="chip chip--btn" data-toggle-dir>${s.dir === 'desc' ? 'Highest first' : 'Lowest first'}</button>
     </div>
     <div class="row gap-xs">
@@ -298,7 +315,9 @@ function resultsRegion() {
 
   ${list.length === 0
     ? emptyState('Nothing matches these filters', 'Try lowering the score thresholds, choosing All brands, or clearing your search.', '<button class="btn btn--primary" data-reset-filters>Clear all filters</button>')
-    : gridView(list)}
+    : gridView(shown, first + 1, s.feedDesign === 'alternate')}
+
+  ${list.length ? feedPager(page, pages) : ''}
 
   ${list.length ? `<div class="mt-md small muted-2">
     Rank #1 is the highest ${s.scoreMode === 'recommended' ? 'Recommended' : 'Bestseller'} Score <b>within your current filters</b> — not a global ranking.
@@ -306,16 +325,24 @@ function resultsRegion() {
 }
 
 export function view() {
+  const alternate = store.get('feedDesign') === 'alternate';
   return `
   ${pageHead({
     title: 'Product Feed',
     cls: 'pagehead--feed',
     aside: `${demoTag()}
+      <button class="btn" data-feed-design>${alternate ? 'Classic layout' : 'New layout'}</button>
       <button class="btn" data-save-view>Save this view</button>`,
   })}
 
-  <div id="feedFilters">${filtersRegion()}</div>
-  <div id="feedResults">${resultsRegion()}</div>`;
+  ${alternate ? `<div class="feed-alt">
+    <aside class="feed-alt__filters">
+      <div class="feed-alt__filter-title">Filters</div>
+      <div id="feedFilters">${filtersRegion()}</div>
+    </aside>
+    <section class="feed-alt__results" id="feedResults">${resultsRegion()}</section>
+  </div>` : `<div id="feedFilters">${filtersRegion()}</div>
+  <div id="feedResults">${resultsRegion()}</div>`}`;
 }
 
 /* In-place update of the product feed without replacing the whole #view.
@@ -325,6 +352,7 @@ export function view() {
 export function renderFeed(scope = 'all') {
   const top = document.getElementById('feedFilters');
   if (!top) return false;
+  if (scope === 'all' && store.get('feedPage') !== 1) store.set({ feedPage: 1 }, { silent: true });
   if (scope === 'all' || scope === 'filters') top.innerHTML = filtersRegion();
   if (scope === 'all' || scope === 'results') {
     const res = document.getElementById('feedResults');

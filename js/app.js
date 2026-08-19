@@ -284,6 +284,12 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  if (e.target.closest('[data-feed-design]')) {
+    store.set({ feedDesign: store.get('feedDesign') === 'alternate' ? 'classic' : 'alternate' });
+    rerender();
+    return;
+  }
+
   const hrefBtn = e.target.closest('[data-href]');
   if (hrefBtn) { navigate(hrefBtn.dataset.href.replace(/^#/, '')); return; }
 
@@ -316,18 +322,30 @@ document.addEventListener('click', (e) => {
   }
   /* --- Best Sellers page: apply the chosen filters to the results --- */
   if (e.target.closest('[data-bs-search]')) {
-    store.set({ openFilter: null }, { silent: true });
+    store.set({ openFilter: null, bsPage: 1 }, { silent: true });
     if (!renderBestSellers('all')) render();
     return;
   }
   /* --- Best Sellers page: clear all its filters --- */
   if (e.target.closest('[data-bs-clear]')) {
-    store.reset(['bsBrand', 'bsSegment', 'bsScore', 'bsLimit', 'bsMinBs', 'bsMinRec']);
+    store.reset(['bsBrand', 'bsSegment', 'bsScore', 'bsLimit', 'bsMinBs', 'bsMinRec', 'bsPage']);
     if (!renderBestSellers('all')) render();
     return;
   }
+  const feedPage = e.target.closest('[data-feed-page]');
+  if (feedPage && !feedPage.disabled) {
+    store.set({ feedPage: Number(feedPage.dataset.feedPage) });
+    if (!renderFeed('results')) render();
+    return;
+  }
+  const bsPage = e.target.closest('[data-bs-page]');
+  if (bsPage && !bsPage.disabled) {
+    store.set({ bsPage: Number(bsPage.dataset.bsPage) });
+    if (!renderBestSellers('sections')) render();
+    return;
+  }
   if (e.target.closest('[data-toggle-dir]')) {
-    store.set({ dir: store.get('dir') === 'desc' ? 'asc' : 'desc' });
+    store.set({ dir: store.get('dir') === 'desc' ? 'asc' : 'desc', feedPage: 1 });
     if (!renderFeed('results')) render();
     return;
   }

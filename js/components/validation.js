@@ -1,31 +1,10 @@
 /* =============================================================
    components/validation.js — "Signal evidence" readout.
    A plain-language, scannable explanation of where a score comes
-   from: a buyer readout, the weighted score contribution, and a
-   history of the signals we observed.
+   from a buyer readout and a history of the signals we observed.
    ============================================================= */
 import { esc, round, fmtDate, fmtDateShort } from '../core/util.js';
 import { drawerHead, openDrawer } from './ui.js';
-
-/* ---- one score-contribution column ---- */
-function contribCol({ title, score, tag, signals, accent }) {
-  return `<div class="ev-contrib__col ev-contrib__col--${accent}">
-    <div class="ev-contrib__head">
-      <div>
-        <div class="ev-card__label">${esc(title)}</div>
-        <div class="ev-contrib__score">${round(score, 1)}<span>%</span></div>
-      </div>
-      <span class="ev-tag ev-tag--${tag === 'SELECTED' ? 'sel' : 'ctx'}">${tag}</span>
-    </div>
-    <div class="ev-contrib__lines">
-      ${signals.map((s) => `<div class="ev-line">
-        <div class="ev-line__name">${esc(s.label)}</div>
-        <div class="ev-line__points"><b>${Number(s.score).toFixed(1)}</b> <span>/ 100</span></div>
-        <p class="ev-line__note">${esc(s.note)}</p>
-      </div>`).join('')}
-    </div>
-  </div>`;
-}
 
 /* ---- turn a raw timeline event into a compact signal-timeline row ---- */
 function timelineRow(ev) {
@@ -82,10 +61,6 @@ export function validationSteps(p, kind = 'bs') {
     </div>
   </div>`;
 
-  const bsCol = { title: 'Bestseller Score', score: p.bestseller, tag: isBs ? 'SELECTED' : 'CONTEXT', signals: p.signals.bestseller, accent: 'bs' };
-  const recCol = { title: 'Recommended Score', score: p.recommended, tag: isBs ? 'CONTEXT' : 'SELECTED', signals: p.signals.recommended, accent: 'rec' };
-  const cols = [recCol, bsCol];
-
   const rows = events.map((ev) => {
     const r = timelineRow(ev);
     return r ? { ...r, date: ev.date } : null;
@@ -98,12 +73,6 @@ export function validationSteps(p, kind = 'bs') {
       <div class="ev-sec__head"><span class="ev-sec__title">Buyer readout</span><span class="ev-sec__meta">${p.rawSignals.length} signals</span></div>
       ${readout}
     </section>
-
-    <section class="ev-sec">
-      <div class="ev-sec__head"><span class="ev-sec__title">Score contribution</span><span class="ev-sec__meta">Weighted points</span></div>
-      <div class="ev-contrib">${cols.map(contribCol).join('')}</div>
-    </section>
-
     <section class="ev-sec">
       <div class="ev-sec__head"><span class="ev-sec__title">Signal timeline</span><span class="ev-sec__meta">${fmtDateShort(p.seenFrom)} – ${fmtDateShort(p.seenTo)}</span></div>
       ${rows.length ? `<div class="ev-timeline">

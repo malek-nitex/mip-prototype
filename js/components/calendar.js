@@ -108,12 +108,19 @@ function onClick(e) {
 
 function position(anchor) {
   const r = anchor.getBoundingClientRect();
-  const w = pop.offsetWidth;
-  let left = r.left;
-  left = Math.max(12, Math.min(left, window.innerWidth - w - 12));
+  const viewport = window.visualViewport;
+  const leftBound = viewport ? viewport.offsetLeft : 0;
+  const topBound = viewport ? viewport.offsetTop : 0;
+  const rightBound = leftBound + (viewport ? viewport.width : document.documentElement.clientWidth);
+  const bottomBound = topBound + (viewport ? viewport.height : document.documentElement.clientHeight);
+  const w = pop.getBoundingClientRect().width;
+  // Align the popover's right edge with its trigger so it expands into the
+  // available space to the left instead of overflowing from right-side controls.
+  let left = r.right - w;
+  left = Math.max(leftBound + 12, Math.min(left, rightBound - w - 12));
   let top = r.bottom + 8;
-  const h = pop.offsetHeight;
-  if (top + h > window.innerHeight - 12) top = Math.max(12, r.top - h - 8);
+  const h = pop.getBoundingClientRect().height;
+  if (top + h > bottomBound - 12) top = Math.max(topBound + 12, r.top - h - 8);
   pop.style.left = `${left}px`;
   pop.style.top = `${top}px`;
 }
@@ -127,6 +134,9 @@ export function openCalendarPopover(anchor, { from, to, onApply } = {}) {
   pop.style.display = 'block';
   draw();
   position(anchor);
+  requestAnimationFrame(() => {
+    if (pop && pop.style.display !== 'none') position(anchor);
+  });
 }
 
 export function close() { if (pop) pop.style.display = 'none'; }

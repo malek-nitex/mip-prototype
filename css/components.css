@@ -618,7 +618,7 @@ ul.evidence { list-style: none; margin: 0; padding: 0; }
 /* ============================================================
    Calendar range popover (Custom window)
    ============================================================ */
-.calpop { position: fixed; z-index: 1200; width: 304px; background: #fff;
+.calpop { position: fixed; z-index: 1200; width: 304px; max-width: calc(100vw - 24px); box-sizing: border-box; background: #fff;
   border: 1px solid var(--line-2); box-shadow: var(--sh-pop); padding: 16px; }
 .calpop__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .calpop__head b { font-size: 15px; font-weight: 600; }

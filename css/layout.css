@@ -89,12 +89,9 @@
 .nav__item svg { flex: none; color: var(--ink-4); transition: color var(--dur) var(--ease); }
 .nav__item:hover { background: #f1f1f1; color: var(--ink); }
 .nav__item:hover svg { color: var(--ink-3); }
-.nav__item.is-active { color: var(--ink); background: #ebebeb; font-weight: 500; }
-.nav__item.is-active svg { color: var(--ink); }
-.nav__item.is-active::before {
-  content: ""; position: absolute; left: -12px; top: 0; bottom: 0;
-  width: 4px; height: auto; border-radius: 0; background: #000;
-}
+.nav__item.is-active { color: #fff; background: #000; border-radius: var(--r-md); font-weight: 500; }
+.nav__item.is-active svg { color: #fff; }
+.nav__item.is-active::before { display: none; }
 .nav__label { flex: 1 1 auto; }
 .nav__count {
   font-size: 10.5px; font-family: var(--f-mono); color: var(--ink-4);

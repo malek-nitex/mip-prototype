@@ -26,6 +26,8 @@ const DEFAULTS = {
   q: '',
   sort: 'bestseller',
   dir: 'desc',
+  feedPage: 1,
+  feedDesign: 'classic',
   minBs: 0,
   minRec: 0,
   maxPrice: 0,
@@ -34,6 +36,7 @@ const DEFAULTS = {
   bsSegment: 'all',             // all | menswear | womenswear | kidswear
   bsScore: 'bestseller',        // bestseller | recommended
   bsLimit: 20,                  // global top 20 | 50
+  bsPage: 1,
   bsMinBs: 0,                   // show products at/above this Bestseller Score
   bsMinRec: 0,                  // show products at/above this Recommended Score
   view: 'grid',                 // table | grid
